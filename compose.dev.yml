@@ -1,0 +1,15 @@
+# The database for work on the app itself. compose.yml is the one to run it for real.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: uploader
+      POSTGRES_PASSWORD: uploader
+      POSTGRES_DB: uploader
+    ports:
+      - '127.0.0.1:5440:5432'
+    volumes:
+      - dev-database:/var/lib/postgresql/data
+
+volumes:
+  dev-database:
