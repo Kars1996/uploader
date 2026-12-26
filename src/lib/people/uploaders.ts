@@ -5,7 +5,6 @@ import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { getDb } from '@/db/client';
 import { people, uploaders, type Person } from '@/db/schema';
 import type { Uploader } from '@/lib/contract';
-import { env } from '@/lib/env';
 import { usedBy } from '@/lib/storage/limits';
 import { Refused } from '@/lib/server/refused';
 
@@ -16,7 +15,7 @@ export function namesOf({ username, email }: Pick<Person, 'username' | 'email'>)
 
 /** Someone who was invited by a username or email is remembered by id from their first visit. */
 export async function canUpload(person: Person) {
-  if (person.email === env.owner) return { isAdmin: true, canUpload: true };
+  if (person.isAdmin) return { isAdmin: true, canUpload: true };
   const invites = await getDb()
     .select()
     .from(uploaders)
@@ -45,7 +44,11 @@ export async function listUploaders(): Promise<Uploader[]> {
 }
 
 export async function addUploader(value: string) {
-  if (value === env.owner) throw new Refused('taken', 'You can already upload.');
+  const [admin] = await getDb()
+    .select({ id: people.id })
+    .from(people)
+    .where(and(eq(people.isAdmin, true), or(eq(people.username, value), eq(people.email, value))));
+  if (admin) throw new Refused('taken', 'Admins can already upload.');
   await getDb().insert(uploaders).values({ value }).onConflictDoNothing();
 }
 

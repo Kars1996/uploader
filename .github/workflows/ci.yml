@@ -27,7 +27,6 @@ jobs:
       DATABASE_URL: postgres://uploader:uploader@localhost:5432/uploader
       KARS_ID_CLIENT_ID: ci
       KARS_ID_CLIENT_SECRET: ci
-      UPLOADER_OWNER: owner@example.com
       UPLOADER_SECRET: only-for-ci
       UPLOADER_URL: http://localhost:3000
     steps:
@@ -54,7 +53,6 @@ jobs:
       KARS_ID_CLIENT_ID: ci
       KARS_ID_CLIENT_SECRET: ci
       POSTGRES_PASSWORD: ci
-      UPLOADER_OWNER: owner@example.com
     steps:
       - uses: actions/checkout@v4
       - run: docker compose up --build --detach --wait --wait-timeout 300

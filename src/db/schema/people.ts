@@ -13,6 +13,8 @@ export const people = pgTable('people', {
   /** Only an address that KARS ID has checked. */
   email: text(),
   picture: text(),
+  /** An admin of KARS ID when they last signed in. A new role there signs them out here. */
+  isAdmin: boolean().notNull().default(false),
   createdAt: moment().notNull().defaultNow()
 });
 

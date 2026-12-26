@@ -23,7 +23,7 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
-    "@kars/id": "https://github.com/Kars1996/kars-id/releases/download/v0.1.0/kars-id-0.1.0.tgz",
+    "@kars/id": "https://github.com/Kars1996/kars-id/releases/download/v0.2.0/kars-id-0.2.0.tgz",
     "@tanstack/react-query": "^5.108.9",
     "busboy": "^1.6.0",
     "class-variance-authority": "^0.7.1",

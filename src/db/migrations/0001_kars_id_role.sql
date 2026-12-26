@@ -1,0 +1,1 @@
+ALTER TABLE "people" ADD COLUMN "isAdmin" boolean DEFAULT false NOT NULL;

@@ -5,7 +5,6 @@ import { eq, sql, type AnyColumn, type SQLWrapper } from 'drizzle-orm';
 import { getDb } from '@/db/client';
 import { files, limits, people, uploaders } from '@/db/schema';
 import type { ChangeLimitsInput, Limits } from '@/lib/contract';
-import { env } from '@/lib/env';
 import { Refused } from '@/lib/server/refused';
 
 import { hasDiskSpace } from './disk';
@@ -47,12 +46,12 @@ type Room = {
 export async function checkRoom({ personId, size, freed = 0 }: Room) {
   const { fileMb, storageMb } = await getLimits();
   const [person] = await getDb()
-    .select({ email: people.email, ownMb: uploaders.storageMb, used: usedBy(people.id) })
+    .select({ isAdmin: people.isAdmin, ownMb: uploaders.storageMb, used: usedBy(people.id) })
     .from(people)
     .leftJoin(uploaders, eq(uploaders.personId, people.id))
     .where(eq(people.id, personId));
 
-  const mostMb = person?.email === env.owner ? 0 : (person?.ownMb ?? storageMb);
+  const mostMb = person?.isAdmin ? 0 : (person?.ownMb ?? storageMb);
   const left = mostMb ? mostMb * MB - ((person?.used ?? 0) - freed) : Infinity;
   if (size > fileMb * MB) throw new Refused('too_big', `That file is too big. The most is ${sayMb(fileMb)}.`);
   if (size > left) throw new Refused('full', `You can keep ${sayMb(mostMb)} here. Delete a file to make room.`);
