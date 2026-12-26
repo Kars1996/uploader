@@ -4,7 +4,7 @@ import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm';
 
 import { getDb } from '@/db/client';
 import { people, uploaders, type Person } from '@/db/schema';
-import type { Uploader } from '@/lib/contract';
+import type { KarsUploaderInput, Uploader } from '@/lib/contract';
 import { usedBy } from '@/lib/storage/limits';
 import { Refused } from '@/lib/server/refused';
 
@@ -50,6 +50,36 @@ export async function addUploader(value: string) {
     .where(and(eq(people.isAdmin, true), or(eq(people.username, value), eq(people.email, value))));
   if (admin) throw new Refused('taken', 'Admins can already upload.');
   await getDb().insert(uploaders).values({ value }).onConflictDoNothing();
+}
+
+/** Everyone who was invited. `personId` is `null` until someone invited by name signs in. */
+export async function listInvited() {
+  return getDb().select({ personId: uploaders.personId, value: uploaders.value }).from(uploaders);
+}
+
+/** Lets someone upload before their first visit, or stops them. Their files stay. */
+export async function setUploader(id: string, { canUpload: allowed, ...person }: KarsUploaderInput) {
+  const names = namesOf(person);
+  const theirs = or(eq(uploaders.personId, id), and(isNull(uploaders.personId), inArray(uploaders.value, names)));
+  await getDb().transaction(async (transaction) => {
+    if (!allowed) {
+      await transaction.delete(uploaders).where(theirs);
+      return;
+    }
+    await transaction
+      .insert(people)
+      .values({ id, ...person })
+      .onConflictDoNothing();
+    const [invite] = await transaction.select().from(uploaders).where(theirs).orderBy(asc(uploaders.personId)).limit(1);
+    if (invite) {
+      await transaction.update(uploaders).set({ personId: id }).where(eq(uploaders.id, invite.id));
+      return;
+    }
+    const [value] = names;
+    // Someone else had this name when they were invited. They are known by id now.
+    await transaction.update(uploaders).set({ value: uploaders.personId }).where(eq(uploaders.value, value!));
+    await transaction.insert(uploaders).values({ value: value!, personId: id });
+  });
 }
 
 /** `null` gives them the limit for everybody again. */

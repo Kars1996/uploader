@@ -27,6 +27,7 @@ jobs:
       DATABASE_URL: postgres://uploader:uploader@localhost:5432/uploader
       KARS_ID_CLIENT_ID: ci
       KARS_ID_CLIENT_SECRET: ci
+      KARS_ID_ISSUER: http://localhost:3998
       UPLOADER_SECRET: only-for-ci
       UPLOADER_URL: http://localhost:3000
     steps:

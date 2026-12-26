@@ -85,6 +85,15 @@ export const personInput = z.object({
     })
 });
 
+/** What KARS ID sends when one of its admins changes who may upload. */
+export const karsUploaderInput = z.object({
+  canUpload: z.boolean(),
+  name: z.string().trim().min(1).max(200),
+  username: z.string().toLowerCase().max(64).nullable(),
+  email: z.email().toLowerCase().max(254)
+});
+export type KarsUploaderInput = z.infer<typeof karsUploaderInput>;
+
 const storageMb = z.union(STORAGE_LIMITS_MB.map((limit) => z.literal(limit)));
 
 export const changeUploaderInput = z.object({ storageMb: storageMb.nullable() });
