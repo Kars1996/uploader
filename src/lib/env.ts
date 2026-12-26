@@ -23,10 +23,6 @@ export const env = {
   get databaseUrl() {
     return required('DATABASE_URL');
   },
-  /** The email of the KARS ID that is always an admin. */
-  get owner() {
-    return required('UPLOADER_OWNER').toLowerCase();
-  },
   /** Other hosts that point here, for links. */
   get domains() {
     return list('UPLOADER_DOMAINS');

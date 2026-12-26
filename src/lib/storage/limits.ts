@@ -5,7 +5,6 @@ import { eq, sql, type AnyColumn, type SQLWrapper } from 'drizzle-orm';
 import { getDb } from '@/db/client';
 import { files, limits, people, uploaders } from '@/db/schema';
 import type { ChangeLimitsInput, Limits } from '@/lib/contract';
-import { isAdmin } from '@/lib/people/admins';
 import { Refused } from '@/lib/server/refused';
 
 import { hasDiskSpace } from './disk';
@@ -46,14 +45,14 @@ type Room = {
 /** Refuses a file that is over a limit. Returns the most bytes the file may have. */
 export async function checkRoom({ personId, size, freed = 0 }: Room) {
   const { fileMb, storageMb } = await getLimits();
-  const [found] = await getDb()
-    .select({ person: people, ownMb: uploaders.storageMb, used: usedBy(people.id) })
+  const [person] = await getDb()
+    .select({ isAdmin: people.isAdmin, ownMb: uploaders.storageMb, used: usedBy(people.id) })
     .from(people)
     .leftJoin(uploaders, eq(uploaders.personId, people.id))
     .where(eq(people.id, personId));
 
-  const mostMb = found && isAdmin(found.person) ? 0 : (found?.ownMb ?? storageMb);
-  const left = mostMb ? mostMb * MB - ((found?.used ?? 0) - freed) : Infinity;
+  const mostMb = person?.isAdmin ? 0 : (person?.ownMb ?? storageMb);
+  const left = mostMb ? mostMb * MB - ((person?.used ?? 0) - freed) : Infinity;
   if (size > fileMb * MB) throw new Refused('too_big', `That file is too big. The most is ${sayMb(fileMb)}.`);
   if (size > left) throw new Refused('full', `You can keep ${sayMb(mostMb)} here. Delete a file to make room.`);
   if (!(await hasDiskSpace(size))) throw new Refused('full', 'The server is full. Tell the person who runs it.');

@@ -20,8 +20,8 @@ import type {
 } from '@/lib/contract';
 import { hash } from '@/lib/server/secret';
 
-// Runs against a started app that uses the same database, UPLOADER_URL, UPLOADER_SECRET and UPLOADER_OWNER.
-const { APP_URL = '', UPLOADER_OWNER = '' } = process.env;
+// Runs against a started app that uses the same database, UPLOADER_URL and UPLOADER_SECRET.
+const { APP_URL = '' } = process.env;
 const skip = APP_URL ? false : 'Set APP_URL to test a running app';
 
 const names = { owner: 'owner', friend: 'friend', guest: 'guest', stranger: 'stranger' };
@@ -103,11 +103,16 @@ async function open(file: FileItem, options: Call & { password?: string } = {}) 
 before(async () => {
   if (skip) return;
   const db = getDb();
-  const email = (who: Who) => (who === 'owner' ? UPLOADER_OWNER : `${idOf(who)}@example.com`);
   const all = Object.keys(names) as Who[];
-  await db
-    .insert(people)
-    .values(all.map((who) => ({ id: idOf(who), name: names[who], username: idOf(who), email: email(who) })));
+  await db.insert(people).values(
+    all.map((who) => ({
+      id: idOf(who),
+      name: names[who],
+      username: idOf(who),
+      email: `${idOf(who)}@example.com`,
+      isAdmin: who === 'owner'
+    }))
+  );
   await db.insert(sessions).values(
     all.map((who) => ({
       tokenHash: hash(idOf(who)),
@@ -144,6 +149,7 @@ test('only invited people can upload, until they are removed', { skip }, async (
   const invited = list.find((one) => one.value === idOf('friend'))!;
   await upload(text('from a friend'), {}, 'friend');
   await refused(403, 'GET', '/api/admin/uploaders', { as: 'friend' });
+  await refused(409, 'POST', '/api/admin/uploaders', { as: 'owner', body: { value: idOf('owner') } });
 
   // They are known by id now, so a new username changes nothing.
   await getDb()
