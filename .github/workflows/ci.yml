@@ -1,0 +1,63 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: uploader
+          POSTGRES_PASSWORD: uploader
+          POSTGRES_DB: uploader
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U uploader" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      APP_URL: http://localhost:3000
+      DATABASE_URL: postgres://uploader:uploader@localhost:5432/uploader
+      KARS_ID_CLIENT_ID: ci
+      KARS_ID_CLIENT_SECRET: ci
+      UPLOADER_OWNER: owner@example.com
+      UPLOADER_SECRET: only-for-ci
+      UPLOADER_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm build
+      # The tests need a running app.
+      - run: |
+          node .next/standalone/server.js &
+          timeout 60 sh -c 'until curl -sf $APP_URL/api/health; do sleep 1; done'
+          pnpm test
+
+  compose:
+    runs-on: ubuntu-latest
+    env:
+      KARS_ID_CLIENT_ID: ci
+      KARS_ID_CLIENT_SECRET: ci
+      POSTGRES_PASSWORD: ci
+      UPLOADER_OWNER: owner@example.com
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach --wait --wait-timeout 300
+      - run: curl -sf http://localhost:3000/api/health
+      - if: failure()
+        run: docker compose logs
