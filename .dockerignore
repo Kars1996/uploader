@@ -1,0 +1,9 @@
+.git
+.next
+.data
+.env*
+node_modules
+tests
+assets
+*.md
+compose*.yml

@@ -1,0 +1,44 @@
+name: uploader
+
+services:
+  uploader:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://uploader:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/uploader
+      UPLOADER_URL: ${UPLOADER_URL:-https://uploader.kars.bio}
+      UPLOADER_OWNER: ${UPLOADER_OWNER:?set UPLOADER_OWNER in .env}
+      UPLOADER_SECRET: ${UPLOADER_SECRET:-}
+      UPLOADER_DOMAINS: ${UPLOADER_DOMAINS:-}
+      UPLOADER_IP_HEADER: ${UPLOADER_IP_HEADER:-}
+      KARS_ID_CLIENT_ID: ${KARS_ID_CLIENT_ID:?set KARS_ID_CLIENT_ID in .env}
+      KARS_ID_CLIENT_SECRET: ${KARS_ID_CLIENT_SECRET:?set KARS_ID_CLIENT_SECRET in .env}
+      KARS_ID_ISSUER: ${KARS_ID_ISSUER:-}
+      KARS_MAIL_URL: ${KARS_MAIL_URL:-}
+      KARS_MAIL_KEY: ${KARS_MAIL_KEY:-}
+    ports:
+      - '${UPLOADER_PORT:-3000}:3000'
+    volumes:
+      - files:/data
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: uploader
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: uploader
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U uploader -d uploader']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  files:
+  database:
