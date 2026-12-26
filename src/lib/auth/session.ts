@@ -32,7 +32,8 @@ export async function savePerson(user: KarsUser): Promise<Person> {
     name: user.name || user.username || 'Someone',
     username: user.username?.toLowerCase() ?? null,
     email: user.emailVerified ? (user.email?.toLowerCase() ?? null) : null,
-    picture: user.picture ?? null
+    picture: user.picture ?? null,
+    isAdmin: user.role === 'admin'
   };
   const [person] = await getDb()
     .insert(people)

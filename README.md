@@ -42,7 +42,7 @@ Admins can open any file that isn't encrypted, and delete any file. For an encry
 
 ## Run it
 
-You need Docker, and an app with its redirect address at `https://<your address>/callback` and its sign-out address at `https://<your address>/kars-id/logout` in KARS ID.
+You need Docker, and an app with its redirect address at `https://<your address>/callback` and its sign-out address at `https://<your address>/kars-id/logout` in KARS ID. Turn on Role for the app there: whoever is an admin of KARS ID is then an admin here.
 
 ```bash
 cp .env.example .env   # fill in the empty ones that aren't marked optional

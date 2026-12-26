@@ -9,6 +9,8 @@ import { env } from '@/lib/env';
 import { usedBy } from '@/lib/storage/limits';
 import { Refused } from '@/lib/server/refused';
 
+import { isAdmin } from './admins';
+
 /** The names someone can be invited by. */
 export function namesOf({ username, email }: Pick<Person, 'username' | 'email'>) {
   return [username, email].filter((name) => name !== null);
@@ -16,7 +18,7 @@ export function namesOf({ username, email }: Pick<Person, 'username' | 'email'>)
 
 /** Someone who was invited by a username or email is remembered by id from their first visit. */
 export async function canUpload(person: Person) {
-  if (person.email === env.owner) return { isAdmin: true, canUpload: true };
+  if (isAdmin(person)) return { isAdmin: true, canUpload: true };
   const invites = await getDb()
     .select()
     .from(uploaders)
