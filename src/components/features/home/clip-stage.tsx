@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
 import { Papers, RefusedPaper } from './papers';
+import { TOAST_ON_PAPER } from './toast-look';
 import { WireClip } from './wire-clip';
 
 const OPEN_AFTER = 500;
@@ -21,12 +22,19 @@ const FALLEN_AFTER = 1150;
 
 // `--u` is one unit of the drawing, so the clip and the papers scale as one.
 const WITH_PAPERS =
-  '[--closed:0.34] [--top:112px] [--u:min(0.86vw,calc((100svh-402px)/114))] stack:[--top:12svh] stack:[--u:min(0.6svh,0.375vw)] stack:short:[--u:0.58svh]';
+  '[--top:112px] [--u:min(0.86vw,calc((100svh-402px)/114))] [--edge:max(36%,88px+19.1vw)] [--split:36%] stack:[--top:12svh] stack:[--u:min(0.6svh,0.375vw)] stack:short:[--u:0.58svh] stack:[--edge:max(33.5%,108px+12.7vw)]';
 const CLIP_ONLY =
-  '[--closed:0.22] [--top:17svh] [--u:min(0.72svh,1.5vw)] stack:[--top:20svh] stack:[--u:min(0.92svh,0.7vw)]';
+  '[--top:17svh] [--u:min(0.72svh,1.5vw)] [--edge:max(39%,88px+19.1vw)] [--split:41%] [--lean:8deg] stack:[--top:20svh] stack:[--u:min(0.92svh,0.7vw)] stack:[--edge:max(43%,108px+12.7vw)] stack:[--split:40.5%]';
+
+// `--corner` and `--edge` place the top right corner of the sheet. The `max()` keeps the raised left side under the header.
+// `--split` is where the clip turns from white to blue.
+const OPENED = '[--center:50vw] [--corner:136%] [--tilt:8deg] stack:[--center:61vw] stack:[--corner:90.5%]';
+const CLOSED =
+  'data-[open=false]:[--corner:86%] data-[open=false]:[--edge:52.5%] data-[open=false]:[--split:45.5%] data-[open=false]:[--tilt:14deg]';
 
 const CLIP =
-  'pointer-events-none absolute -top-22 -left-50 size-100 transition-transform duration-1100 ease-open group-data-[open=false]/stage:translate-y-[calc(50svh-var(--top)-29*var(--u))] group-data-[open=false]/stage:scale-(--closed)';
+  'pointer-events-none absolute -top-22 -left-50 size-100 rotate-(--lean,0deg) transition-[translate,rotate,scale] duration-1100 ease-open group-data-[open=false]/stage:translate-x-[calc(49.2vw+1px-var(--center))] group-data-[open=false]/stage:translate-y-[calc(50.4svh-var(--top)-28*var(--u))] group-data-[open=false]/stage:rotate-13 group-data-[open=false]/stage:scale-[calc(2.62px/var(--u))]';
+const CLIP_PART = 'absolute inset-0 size-full overflow-visible transition-[clip-path] duration-1100 ease-open';
 
 function wantsStill() {
   return matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -82,7 +90,7 @@ export function ClipStage({ hasPapers, children }: ClipStageProps) {
 
     function refuse() {
       reset();
-      toast('You need an invite to upload', { id: 'refused' });
+      toast('You need an invite to upload', { id: 'refused', className: TOAST_ON_PAPER });
       setIsShaking(false);
       if (wantsStill()) return setDragged('away');
       setDragged('refused');
@@ -135,32 +143,42 @@ export function ClipStage({ hasPapers, children }: ClipStageProps) {
       onPointerMove={sway}
       className={cn(
         'group/stage relative isolate h-svh min-h-140 overflow-hidden bg-[#050506]',
-        hasPapers ? WITH_PAPERS : CLIP_ONLY
+        OPENED,
+        hasPapers ? WITH_PAPERS : CLIP_ONLY,
+        CLOSED
       )}
     >
       <div
         aria-hidden
-        className='ease-open stack:rounded-[44px] stack:inset-3 absolute inset-2 rounded-[36px] bg-[radial-gradient(120%_62%_at_50%_112%,#2f6bffb8,#2f6bff4d_42%,#2f6bff14_66%,#2f6bff00_82%),linear-gradient(#131318,#0b0b0e)] shadow-[inset_0_0_0_1px_#ffffff14,inset_0_-1px_1px_#b9dcff,inset_0_-5px_12px_#7fb0ff8c,inset_0_-18px_60px_#2f6bff4d] transition-[inset,border-radius] duration-1100 group-data-[open=false]/stage:inset-[calc(50svh-92px)_calc(50vw-92px)] group-data-[open=false]/stage:rounded-[52px]'
-      />
+        className='ease-open stack:rounded-[44px] stack:inset-3 absolute inset-2 overflow-hidden rounded-[36px] bg-linear-[168deg,#0b2fe0,#1c50f6_46%,#5b93ff] transition-[inset,border-radius] duration-1100 group-data-[open=false]/stage:inset-[calc(50svh-92px)_calc(50vw-92px)] group-data-[open=false]/stage:rounded-[46px]'
+      >
+        <div className='ease-open absolute top-(--edge) right-[calc(100%-var(--corner))] size-650 origin-top-right rotate-(--tilt) rounded-tr-[64px] bg-linear-[#fff,#f3f6ff_18%,#dfe8ff_60%] shadow-[0_-2px_50px_#0a1f9a4d,0_0_5px_#0a1f9a33] transition-[top,right,rotate,border-radius] duration-1100 group-data-[open=false]/stage:rounded-tr-[14px]' />
+      </div>
       {/* Every size inside is in units of the drawing. */}
       <div
         aria-hidden
-        className='ease-spring pointer-events-none absolute top-(--top) left-1/2 size-0 origin-[0_calc(4*var(--u))] rotate-(--sway) transition-[rotate] duration-1200 select-none [--spacing:var(--u)]'
+        className='ease-spring pointer-events-none absolute top-(--top) left-(--center) size-0 origin-[0_calc(4*var(--u))] rotate-(--sway) transition-[rotate] duration-1200 select-none [--spacing:var(--u)]'
       >
         <div className={cn(CLIP, 'z-0', isShaking && 'animate-clip-shake')}>
-          <WireClip part='whole' className='size-full overflow-visible' />
+          <WireClip part='whole' tone='white' className='size-full overflow-visible' />
         </div>
         <Papers turn={turn} />
         <RefusedPaper state={dragged} />
-        <div className={cn(CLIP, 'z-9', isShaking && 'animate-clip-shake', turn < 0 && 'opacity-0')}>
-          <WireClip
-            key={turn}
-            part='front'
-            className={cn(
-              'size-full origin-[50%_34%] overflow-visible drop-shadow-[0_calc(1.6*var(--u))_calc(1.5*var(--u))_#0009]',
-              turn >= 0 && 'animate-clip-lift'
-            )}
-          />
+        <div className={cn(CLIP, 'z-9', isShaking && 'animate-clip-shake')}>
+          <div key={turn} className={cn('size-full origin-[50%_34%]', turn >= 0 && 'animate-clip-lift')}>
+            <WireClip
+              part='front'
+              tone='white'
+              className={cn(CLIP_PART, '[clip-path:inset(-10%_-10%_calc(100%-var(--split))_-10%)]')}
+            />
+            <div className='absolute inset-0 drop-shadow-[0_calc(1.2*var(--u))_calc(1.3*var(--u))_#0a1a6666]'>
+              <WireClip
+                part='front'
+                tone='blue'
+                className={cn(CLIP_PART, '[clip-path:inset(var(--split)_-10%_-10%_-10%)]')}
+              />
+            </div>
+          </div>
         </div>
       </div>
       {children}

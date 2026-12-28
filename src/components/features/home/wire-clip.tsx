@@ -4,21 +4,28 @@ const WIRE = 'M65 40v18a15 15 0 0 1-30 0V36a7.5 7.5 0 0 1 15 0V56';
 /** Everything but the short leg, which goes behind the paper. */
 const FRONT = 'M0-20H100V110H0ZM45 36H55V64H45Z';
 
+const TONES = {
+  white: { stops: ['#ffffff', '#f4f7ff', '#cfdcff'], edge: '#9db6f5', shine: 0.95 },
+  blue: { stops: ['#3d72ff', '#1b4af2', '#0b2bd0'], edge: '#0a26ba', shine: 0.5 }
+};
+
 type WireClipProps = Omit<React.ComponentProps<'svg'>, 'children'> & {
   /** The whole clip, or only what lies in front of the paper. */
   part: 'whole' | 'front';
+  tone: keyof typeof TONES;
 };
 
-export function WireClip({ part, ...props }: WireClipProps) {
+export function WireClip({ part, tone, ...props }: WireClipProps) {
   const id = useId();
+  const { stops, edge, shine } = TONES[tone];
 
   return (
     <svg viewBox='0 0 100 100' aria-hidden {...props}>
       <defs>
         <linearGradient id={`${id}-metal`} gradientUnits='userSpaceOnUse' x1='50' y1='25' x2='50' y2='77'>
-          <stop offset='0' stopColor='#ffffff' />
-          <stop offset='.45' stopColor='#e6efff' />
-          <stop offset='1' stopColor='#94b6ff' />
+          <stop offset='0' stopColor={stops[0]} />
+          <stop offset='.45' stopColor={stops[1]} />
+          <stop offset='1' stopColor={stops[2]} />
         </linearGradient>
         <filter id={`${id}-soft`} x='-20%' y='-20%' width='140%' height='140%'>
           <feGaussianBlur stdDeviation='.55' />
@@ -33,11 +40,11 @@ export function WireClip({ part, ...props }: WireClipProps) {
         strokeLinecap='round'
         strokeLinejoin='round'
       >
-        <path d={WIRE} stroke='#5f8bf0' strokeWidth='7' />
-        <path d={WIRE} stroke={`url(#${id}-metal)`} strokeWidth='6.3' />
+        <path d={WIRE} stroke={edge} strokeWidth='7' />
+        <path d={WIRE} stroke={`url(#${id}-metal)`} strokeWidth='6.5' />
         <path
           d={WIRE}
-          stroke='#5f8bf0'
+          stroke={edge}
           strokeOpacity='.5'
           strokeWidth='1.6'
           filter={`url(#${id}-soft)`}
@@ -46,8 +53,8 @@ export function WireClip({ part, ...props }: WireClipProps) {
         <path
           d={WIRE}
           stroke='#fff'
-          strokeOpacity='.95'
-          strokeWidth='1.3'
+          strokeOpacity={shine}
+          strokeWidth='1.2'
           filter={`url(#${id}-soft)`}
           transform='translate(-1.5 -.8)'
         />
