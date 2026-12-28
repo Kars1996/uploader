@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 
-import icon from '@/app/icon.svg';
+import icon from '@/app/icon.png';
 import type { NewUploadSettings } from '@/lib/uploads/jobs';
 
 import { NEW_LIFETIME_CHOICES } from './choices';
@@ -87,7 +87,7 @@ export function DropOverlay({ settings, onDrop }: DropOverlayProps) {
           transition={{ duration: 0.25, ease: [0.215, 0.61, 0.355, 1] }}
           className='bg-ground/95 pointer-events-none fixed inset-4 z-90 grid place-content-center justify-items-center gap-3.5 rounded-[40px] px-4 text-center shadow-[inset_0_0_0_2px_#ffffff30]'
         >
-          <Image src={icon} alt='' width={96} height={96} unoptimized className='mb-3.5' />
+          <Image src={icon} alt='' width={96} height={96} className='mb-3.5' />
           <p className='display-text stack:text-[64px] text-[40px]'>Drop to upload</p>
           <p className='text-soft text-lg'>{describe(settings)}</p>
         </motion.div>
