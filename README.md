@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="Uploader, an invite only file uploader" width="100%">
+<img src="assets/banner.png" alt="Uploader, an invite only file uploader" width="100%">
 
 **Upload a file, choose who can open it and when it's deleted. Only people you invite can upload.**
 
