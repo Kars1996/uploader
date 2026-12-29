@@ -9,7 +9,8 @@ import {
   encryptPart,
   makeFileKey,
   plainSize,
-  readFileKey
+  readFileKey,
+  readSentKey
 } from '@/lib/crypto/file-key';
 
 async function encrypt(plain: Uint8Array<ArrayBuffer>, key: CryptoKey) {
@@ -46,6 +47,15 @@ test('a file that was cut short, changed or opened with another key fails', asyn
   changed[100]! ^= 1;
   await assert.rejects(decrypt(changed, key));
   await assert.rejects(decrypt(encrypted, (await readFileKey(makeFileKey()))!));
+});
+
+test('each salt makes its own key from the one of a request', async () => {
+  const shared = makeFileKey();
+  const salt = makeFileKey();
+  const encrypted = await encrypt(new Uint8Array([1, 2, 3]), (await readSentKey(shared, salt))!);
+  const back = await decrypt(encrypted, (await readSentKey(shared, salt))!);
+  assert.deepEqual(new Uint8Array(await back.arrayBuffer()), new Uint8Array([1, 2, 3]));
+  await assert.rejects(decrypt(encrypted, (await readSentKey(shared, makeFileKey()))!));
 });
 
 test('text that is not a key gives nothing', async () => {
