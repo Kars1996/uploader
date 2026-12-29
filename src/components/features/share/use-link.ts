@@ -12,7 +12,8 @@ import { decryptWhole, readWhole } from './read-whole';
 const ARRIVED = 0.9;
 
 export type Screen =
-  | { name: 'gone' | 'password' | 'ask_once' | 'failed' }
+  | { name: 'gone'; openedAt: string | null }
+  | { name: 'password' | 'ask_once' | 'failed' }
   | { name: 'keyless'; isWrong: boolean }
   | { name: 'signed_out' | 'not_invited'; signIn: string }
   | { name: 'loading' | 'decrypting'; progress: number }
@@ -50,8 +51,9 @@ function takeKey(code: string) {
 function screenOf(state: LinkState, loading: Loading): Screen {
   switch (state.status) {
     case 'gone':
+      return { name: 'gone', openedAt: state.openedAt };
     case 'password':
-      return { name: state.status };
+      return { name: 'password' };
     case 'signed_out':
     case 'not_invited':
       return { name: state.status, signIn: state.signIn };
@@ -140,9 +142,7 @@ export function useLink(code: string, first: LinkState) {
     return () => removeEventListener('hashchange', start);
   }, [start]);
 
-  /** Takes the full link, or only its key. */
-  async function tryKey(text: string) {
-    const key = text.trim().split('#').at(-1)!;
+  async function tryKey(key: string) {
     if (state.status !== 'open') return;
     if (await load(state.file, key)) putKeyInAddress(key);
     else setLoading({ step: 'keyless', isWrong: true });

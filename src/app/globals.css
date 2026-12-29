@@ -32,6 +32,9 @@
   --color-blue: #2f6bff;
   --color-paper-ink: #0a0f24;
   --color-paper-blue: #1746f0;
+  --color-leaf: #f1ebde;
+  --color-leaf-ink: #2b2520;
+  --color-leaf-dim: #75695c;
 
   --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
   --ease-move: cubic-bezier(0.32, 0.72, 0, 1);
@@ -119,6 +122,20 @@
   [data-open='false'] & {
     opacity: 0;
     translate: 0 14px;
+  }
+}
+
+/* A line of a secret, under a dark block while `data-covered` is true. */
+@utility covered-line {
+  box-decoration-break: clone;
+  background: linear-gradient(var(--color-leaf-ink), var(--color-leaf-ink)) 100% 50% / 0% 74% no-repeat;
+  transition-property: background-size, color;
+  transition-duration: 0.6s, 0.2s;
+  transition-timing-function: var(--ease-move);
+
+  [data-covered='true'] & {
+    background-size: 100% 74%;
+    color: transparent;
   }
 }
 

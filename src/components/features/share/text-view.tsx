@@ -1,24 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-
+import { useText } from '@/hooks/use-text';
 import { cn } from '@/lib/utils';
 
 type TextViewProps = { name: string; address: string; onFail: () => void };
 
 export function TextView({ name, address, onFail }: TextViewProps) {
-  const [text, setText] = useState<string | null>(null);
-
-  useEffect(() => {
-    const leaving = new AbortController();
-    fetch(address, { signal: leaving.signal })
-      .then((response) => (response.ok ? response.text() : Promise.reject(new Error('No text'))))
-      .then(setText)
-      .catch(() => {
-        if (!leaving.signal.aborted) onFail();
-      });
-    return () => leaving.abort();
-  }, [address, onFail]);
+  const text = useText(address, onFail);
 
   return (
     <pre
