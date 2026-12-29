@@ -6,15 +6,15 @@ import { cn } from '@/lib/utils';
 const PLACES = {
   below: 'invisible z-4 translate-y-[105svh] rotate-9 transition-none',
   top: 'z-4 -rotate-[1.2deg] ease-[cubic-bezier(.16,1.02,.3,1)]',
-  second: 'z-3 translate-x-2 translate-y-[calc(0.6*var(--u))] rotate-[4.4deg] brightness-[0.72]',
-  third: 'z-2 translate-x-[calc(-2.4*var(--u))] translate-y-1 -rotate-[6.4deg] brightness-50',
+  second: 'z-3 translate-x-2 translate-y-[calc(0.6*var(--u))] rotate-[4.4deg] brightness-[0.86]',
+  third: 'z-2 translate-x-[calc(-2.4*var(--u))] translate-y-1 -rotate-[6.4deg] brightness-[0.72]',
   behind: 'z-1 -rotate-[6.4deg] opacity-0'
 };
 
 const IN_CLIP = ['top', 'second', 'third', 'behind'] as const;
 
 const PAPER =
-  'absolute -left-41 top-14 h-98 w-82 origin-top overflow-hidden transition-[translate,rotate,filter,opacity] [transition-duration:1.15s,1.15s,0.6s,0.5s] ease-spring rounded-[calc(3.4*var(--u))] bg-[#16161a] shadow-[0_calc(3*var(--u))_calc(9*var(--u))_#0008] after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_1px_#ffffff1c]';
+  'absolute -left-41 top-14 h-98 w-82 origin-top overflow-hidden transition-[translate,rotate,filter,opacity] [transition-duration:1.15s,1.15s,0.6s,0.5s] ease-spring rounded-[calc(3.4*var(--u))] bg-[#16161a] shadow-[0_calc(2.4*var(--u))_calc(7*var(--u))_#0a1f7a47,0_1px_3px_#0a1f7a33]';
 
 function Photo({ name }: { name: string }) {
   return (
@@ -31,7 +31,7 @@ function Photo({ name }: { name: string }) {
 
 function Command() {
   return (
-    <pre className='size-full bg-[#10121a] px-6 pt-48 font-mono text-[calc(2.9*var(--u))] leading-[1.75] font-medium text-[#9aa4bd] [&_b]:font-medium [&_b]:text-[#8fb6ff] [&_em]:text-[#eef3ff] [&_em]:not-italic'>
+    <pre className='size-full bg-[#0b1640] px-6 pt-48 font-mono text-[calc(2.9*var(--u))] leading-[1.75] font-medium text-[#8fa3e6] [&_b]:font-medium [&_b]:text-[#8fb6ff] [&_em]:text-[#eef3ff] [&_em]:not-italic'>
       <b>curl</b> <em>-F file=@photo.jpg</em> {'\\\n  '}-H <em>&quot;Key: $KEY&quot;</em> {'\\\n  '}
       <em>uploader.kars.bio/up</em>
       {'\n\n'}
@@ -47,12 +47,12 @@ const LINE_WIDTHS = ['w-[92%]', 'w-full', 'w-[62%]', 'w-[92%]', 'w-full', 'w-[62
 
 function Quote() {
   return (
-    <div className='size-full bg-[#f4f5f8] px-8 pt-50 text-[#15171c]'>
+    <div className='text-paper-ink size-full bg-white px-8 pt-50'>
       <p className='display-text mb-5 text-[calc(8*var(--u))]'>Quote</p>
       {LINE_WIDTHS.map((width, index) => (
         <div
           key={index}
-          className={cn('mt-[calc(2.6*var(--u))] h-[calc(1.7*var(--u))] rounded-full bg-[#c9cdd8]', width)}
+          className={cn('mt-[calc(2.6*var(--u))] h-[calc(1.7*var(--u))] rounded-full bg-[#cdd6ee]', width)}
         />
       ))}
     </div>
@@ -97,7 +97,7 @@ export function RefusedPaper({ state }: { state: 'away' | 'near' | 'refused' }) 
     <div
       className={cn(
         PAPER,
-        'z-6 bg-[#f1f3f8]',
+        'z-6 bg-linear-[#e4ebff,#cfdbff]',
         state === 'away' && PLACES.below,
         state === 'near' && 'translate-y-74 rotate-3',
         state === 'refused' && 'animate-paper-refused transition-none'

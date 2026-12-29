@@ -30,6 +30,8 @@
   --color-danger: #ff8a91;
   --color-focus: #ffa84b;
   --color-blue: #2f6bff;
+  --color-paper-ink: #0a0f24;
+  --color-paper-blue: #1746f0;
 
   --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
   --ease-move: cubic-bezier(0.32, 0.72, 0, 1);

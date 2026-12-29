@@ -11,7 +11,7 @@ const LONG = 16;
 const SLUG_MAX = 80;
 
 const TAKEN_BY_PAGES = new Set(
-  'admin api brand callback embeds files home kars-id login logout raw settings up icon.svg apple-icon.png favicon.ico robots.txt sitemap.xml'.split(
+  'admin api brand callback embeds files home kars-id login logout raw settings up icon.png apple-icon.png favicon.ico robots.txt sitemap.xml'.split(
     ' '
   )
 );
