@@ -18,6 +18,10 @@ export const LIFETIME_MS: Record<Lifetime, number | null> = {
 export const OPEN_LIMITS = [null, 1, 5, 25] as const;
 export type OpenLimit = (typeof OPEN_LIMITS)[number];
 
+/** A secret is text, such as a password. It is always encrypted. */
+export const KINDS = ['file', 'secret'] as const;
+export type Kind = (typeof KINDS)[number];
+
 export const LINK_STYLES = ['short', 'name', 'long'] as const;
 export type LinkStyle = (typeof LINK_STYLES)[number];
 
@@ -29,6 +33,10 @@ export const NAME_MAX = 200;
 export const FOLDER_NAME_MAX = 40;
 export const PASSWORD_MAX = 100;
 export const GUESTS_MAX = 50;
+/** Letters in a secret. */
+export const SECRET_MAX = 20_000;
+/** Things someone can ask for with one link. */
+export const WANTS_MAX = 20;
 
 /** Bytes of the file in one request. Cloudflare refuses a request over 100 MB. */
 export const PART_SIZE = 8 * 1024 * 1024;

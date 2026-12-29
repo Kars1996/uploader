@@ -15,6 +15,13 @@
       "when": 1798251250285,
       "tag": "0001_kars_id_role",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798575204847,
+      "tag": "0002_secrets_and_requests",
+      "breakpoints": true
     }
   ]
 }

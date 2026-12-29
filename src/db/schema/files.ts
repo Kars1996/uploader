@@ -13,10 +13,11 @@ import {
   type AnyPgColumn
 } from 'drizzle-orm/pg-core';
 
-import { AUDIENCES, EMBED_STYLES, LIFETIMES, OPEN_LIMITS, PICTURE_SIZES } from '@/constants';
+import { AUDIENCES, EMBED_STYLES, KINDS, LIFETIMES, OPEN_LIMITS, PICTURE_SIZES } from '@/constants';
 
 import { moment, oneOf } from './columns';
 import { people } from './people';
+import { wants } from './requests';
 
 export const folders = pgTable(
   'folders',
@@ -39,7 +40,8 @@ export const files = pgTable(
       .notNull()
       .references(() => people.id, { onDelete: 'cascade' }),
     folderId: uuid().references(() => folders.id, { onDelete: 'set null' }),
-    /** The end of the link. `null` until the upload is finished. */
+    kind: text({ enum: KINDS }).notNull().default('file'),
+    /** The end of the link. `null` until the upload is finished, and always for a file that was sent to a request. */
     code: text().unique(),
     /** `null` is the address of the app itself. */
     domain: text(),
@@ -63,12 +65,21 @@ export const files = pgTable(
     embed: boolean().notNull().default(true),
     /** For an upload that takes the place of another file. */
     replacesId: uuid().references((): AnyPgColumn => files.id, { onDelete: 'set null' }),
+    /** What this file answers, when it was sent to a request. `personId` is then whoever asked. */
+    wantId: uuid().references(() => wants.id, { onDelete: 'cascade' }),
+    /** When all of it was sent to the request. */
+    sentAt: moment(),
+    /** Makes the key of a sent file from the key of the request. */
+    salt: text(),
     createdAt: moment().notNull().defaultNow()
   },
   (table) => [
     index().on(table.personId, table.createdAt, table.id),
     index().on(table.folderId),
     index().on(table.endsAt).where(isNotNull(table.endsAt)),
+    index().on(table.wantId),
+    check('files_kind_known', oneOf(table.kind, KINDS)),
+    check('files_secret_encrypted', sql`${table.kind} <> 'secret' or ${table.encrypted}`),
     check('files_audience_known', oneOf(table.audience, AUDIENCES)),
     check('files_lifetime_known', oneOf(table.lifetime, LIFETIMES)),
     check(
