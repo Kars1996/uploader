@@ -9,6 +9,8 @@ import { createUploadQueue, type Job, type NewUpload } from '@/lib/uploads/queue
 import { createSender } from '@/lib/uploads/sender';
 import type { Transport } from '@/lib/uploads/transport';
 
+type FileTransport = Transport<StartUploadInput, FileItem>;
+
 const FILE = { id: 'file' } as FileItem;
 
 function refuse(error: ApiError['code']) {
@@ -26,7 +28,7 @@ function fakeTransport(problems: { start?: ApiError[]; part?: ApiError[]; finish
     if (problem) throw problem;
   }
 
-  const transport: Transport = {
+  const transport: FileTransport = {
     async start() {
       answer('start', problems.start);
       return { id: 'upload', partSize: PART_SIZE };
@@ -47,7 +49,7 @@ function fakeTransport(problems: { start?: ApiError[]; part?: ApiError[]; finish
 
 function makeSender(
   size: number,
-  transport: Transport,
+  transport: FileTransport,
   key: CryptoKey | null = null,
   signal = new AbortController().signal
 ) {
@@ -146,7 +148,7 @@ test('throws away an upload that was cancelled while it started', async () => {
 });
 
 function makeUpload(id: string): NewUpload {
-  return { id, name: id, type: '', size: 1, folderId: null, encrypted: false, replaces: null };
+  return { id, kind: 'file', name: id, type: '', size: 1, folderId: null, encrypted: false, replaces: null };
 }
 
 /** A job that ends when the test says so. */

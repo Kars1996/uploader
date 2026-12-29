@@ -1,7 +1,9 @@
+import type { Kind } from '@/constants';
 import type { FileItem } from '@/lib/contract';
 
 export type Upload = {
   id: string;
+  kind: Kind;
   name: string;
   type: string;
   /** The size before it is encrypted. */
@@ -18,7 +20,7 @@ export type Upload = {
   problem: string | null;
 };
 
-export type NewUpload = Pick<Upload, 'id' | 'name' | 'type' | 'size' | 'folderId' | 'encrypted' | 'replaces'>;
+export type NewUpload = Omit<Upload, 'thumb' | 'status' | 'done' | 'problem'>;
 
 export type Report = (change: Partial<Pick<Upload, 'done' | 'thumb'>>) => void;
 

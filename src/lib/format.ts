@@ -20,6 +20,21 @@ export function formatDate(date: string | Date) {
   return day.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: isThisYear ? undefined : 'numeric' });
 }
 
+/** A day such as `today`, `yesterday` or `25 December`. */
+export function formatDay(date: string) {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const day = formatDate(date);
+  if (day === formatDate(new Date())) return 'today';
+  return day === formatDate(yesterday) ? 'yesterday' : day;
+}
+
+/** Such as `today at 14:02`. */
+export function formatMoment(date: string) {
+  const time = new Date(date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return `${formatDay(date)} at ${time}`;
+}
+
 const MINUTE_MS = 60_000;
 
 function count(amount: number, thing: string) {

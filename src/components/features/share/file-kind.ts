@@ -17,6 +17,11 @@ export function kindOf({ name, type, size }: Pick<OpenFile, 'name' | 'type' | 's
   return 'other';
 }
 
+/** What stands on the tile of a file or a secret. */
+export function tileOf({ kind, name }: Pick<OpenFile, 'kind' | 'name'>) {
+  return kind === 'secret' ? '•••' : endingOf(name);
+}
+
 /** The end of a file's name, such as `zip`, short enough for a tile. */
 export function endingOf(name: string) {
   return /\.([^.\s]{1,5})$/.exec(name)?.[1]?.toLowerCase() ?? 'file';

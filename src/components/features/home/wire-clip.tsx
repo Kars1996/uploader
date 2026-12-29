@@ -1,6 +1,7 @@
 import { useId } from 'react';
 
-const WIRE = 'M65 40v18a15 15 0 0 1-30 0V36a7.5 7.5 0 0 1 15 0V56';
+import { CLIP_WIRE as WIRE } from '@/components/global/paper-clip';
+
 /** Everything but the short leg, which goes behind the paper. */
 const FRONT = 'M0-20H100V110H0ZM45 36H55V64H45Z';
 

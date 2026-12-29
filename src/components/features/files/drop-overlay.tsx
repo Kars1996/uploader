@@ -1,12 +1,12 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 
 import { AnimatePresence, motion } from 'motion/react';
-import { toast } from 'sonner';
 
 import icon from '@/app/icon.png';
+import { useFileDrop } from '@/hooks/use-file-drop';
 import type { NewUploadSettings } from '@/lib/uploads/jobs';
 
 import { NEW_LIFETIME_CHOICES } from './choices';
@@ -23,58 +23,24 @@ function describe({ audience, lifetime }: NewUploadSettings) {
   return `${WHO[audience]}, ${ending.replace('Deletes', 'deleted')}`;
 }
 
-/** Leaves out folders, which a browser hands over as files that can't be read. */
-function readDropped(transfer: DataTransfer) {
-  const items = [...transfer.items].filter(({ kind }) => kind === 'file');
-  const files = items.flatMap((item) => {
-    if (item.webkitGetAsEntry()?.isDirectory) return [];
-    return item.getAsFile() ?? [];
-  });
-  return { files, hasFolders: files.length < items.length };
-}
-
 type DropOverlayProps = { settings: NewUploadSettings; onDrop: (files: File[]) => void };
 
 /** Takes files that are dropped anywhere on the page, or pasted. */
 export function DropOverlay({ settings, onDrop }: DropOverlayProps) {
-  const [isOver, setIsOver] = useState(false);
+  const isOver = useFileDrop(onDrop) !== null;
 
   useEffect(() => {
-    function hasFiles(event: DragEvent) {
-      return event.dataTransfer?.types.includes('Files') ?? false;
-    }
-    function over(event: DragEvent) {
-      if (!hasFiles(event)) return;
-      event.preventDefault();
-      setIsOver(true);
-    }
-    function leave(event: DragEvent) {
-      if (!event.relatedTarget) setIsOver(false);
-    }
-    function drop(event: DragEvent) {
-      if (!event.dataTransfer || !hasFiles(event)) return;
-      event.preventDefault();
-      setIsOver(false);
-      const { files, hasFolders } = readDropped(event.dataTransfer);
-      if (hasFolders) toast("Folders can't be uploaded. Drop the files in it.");
-      if (files.length) onDrop(files);
-    }
     function paste(event: ClipboardEvent) {
       const files = [...(event.clipboardData?.files ?? [])];
-      if (!files.length) return;
+      const isInField = event.target instanceof Element && event.target.matches('input, textarea');
+      // Some apps copy a picture of the text next to it.
+      const isText = isInField && event.clipboardData?.types.includes('text/plain');
+      if (!files.length || isText) return;
       event.preventDefault();
       onDrop(files);
     }
-    addEventListener('dragover', over);
-    addEventListener('dragleave', leave);
-    addEventListener('drop', drop);
     addEventListener('paste', paste);
-    return () => {
-      removeEventListener('dragover', over);
-      removeEventListener('dragleave', leave);
-      removeEventListener('drop', drop);
-      removeEventListener('paste', paste);
-    };
+    return () => removeEventListener('paste', paste);
   }, [onDrop]);
 
   return (

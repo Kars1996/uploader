@@ -15,6 +15,7 @@ import { makePassword } from '@/lib/passwords';
 
 import { inviteGuest, removeGuest } from './change-file';
 import { AUDIENCE_CHOICES } from './choices';
+import { PanelPart } from './panel-part';
 
 const SEGMENT_CHOICES = AUDIENCE_CHOICES.map(({ value, name }) => ({
   value,
@@ -35,8 +36,7 @@ export function AudiencePart({ file, onChange }: AudiencePartProps) {
   }
 
   return (
-    <div className='px-1'>
-      <h2 className='text-dim mb-2.5 font-medium'>Who can open it</h2>
+    <PanelPart title='Who can open it'>
       <Segments
         label='Who can open it'
         options={SEGMENT_CHOICES}
@@ -72,7 +72,7 @@ export function AudiencePart({ file, onChange }: AudiencePartProps) {
           }}
         />
       </Folding>
-    </div>
+    </PanelPart>
   );
 }
 

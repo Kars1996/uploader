@@ -1,18 +1,20 @@
-import type { FileItem } from '@/lib/contract';
 import { readSavedKey } from '@/lib/uploads/saved-keys';
 
-/** The end of an encrypted file's link was made in another browser, so this one can't unlock the file. */
-export function isKeyMissing(file: FileItem) {
-  return file.encrypted && !readSavedKey(file.id);
+/** Something with a link: a file, a secret or a request. */
+export type Linked = { id: string; link: string; encrypted: boolean };
+
+/** The end of an encrypted link was made in another browser, so this one can't unlock it. */
+export function isKeyMissing({ id, encrypted }: Linked) {
+  return encrypted && !readSavedKey(id);
 }
 
 /** The link as people read it, without `https://`. */
-export function readLink(file: FileItem) {
-  const key = file.encrypted && readSavedKey(file.id);
-  return key ? `${file.link}#${key}` : file.link;
+export function readLink({ id, link, encrypted }: Linked) {
+  const key = encrypted && readSavedKey(id);
+  return key ? `${link}#${key}` : link;
 }
 
-export function fullLink(file: FileItem) {
+export function fullLink(linked: Linked) {
   const scheme = location.hostname === 'localhost' ? 'http' : 'https';
-  return `${scheme}://${readLink(file)}`;
+  return `${scheme}://${readLink(linked)}`;
 }

@@ -4,7 +4,7 @@ import { files } from '@/db/schema';
 import { findLink, readState } from '@/lib/links/state';
 import { notFound, Refused } from '@/lib/server/refused';
 import { answerWith } from '@/lib/server/route';
-import { deleteFiles } from '@/lib/storage/cleanup';
+import { deleteOpened } from '@/lib/storage/cleanup';
 import { filePath, thumbPath } from '@/lib/storage/disk';
 import { sendFile } from '@/lib/storage/send';
 
@@ -22,7 +22,7 @@ export const GET = answerWith(async (request, { code }) => {
   }
   // With more opens, someone else may still be watching. Then the cleanup deletes it.
   const endsNow = state.file.isLast && openLimit === 1;
-  const onSent = endsNow ? () => deleteFiles(eq(files.id, id)) : undefined;
+  const onSent = endsNow ? () => deleteOpened(eq(files.id, id)) : undefined;
   return sendFile({ request, place: filePath(id), name, type, keepNothing, onSent });
 });
 

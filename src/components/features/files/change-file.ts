@@ -1,9 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-import { LIFETIME_MS } from '@/constants';
-import { dropFile, findFile, showFile } from '@/hooks/use-files';
+import { dropFile, findFile, reloadFiles, showFile } from '@/hooks/use-files';
 import { ApiError, callApi } from '@/lib/api';
 import type { ChangeFileInput, FileItem, Guest } from '@/lib/contract';
+import { endOf } from '@/lib/lifetime';
 
 type FileChange = {
   id: string;
@@ -28,7 +28,8 @@ function makeChange(client: QueryClient, { id, preview, send }: FileChange) {
     },
     onError(error) {
       if (error instanceof ApiError && error.code === 'not_found' && !('folderId' in preview)) {
-        return dropFile(client, id);
+        // A secret that was just opened keeps its row.
+        return before?.kind === 'secret' ? void reloadFiles(client) : dropFile(client, id);
       }
       const now = findFile(client, id);
       if (!before || !now) return;
@@ -41,10 +42,7 @@ function makeChange(client: QueryClient, { id, preview, send }: FileChange) {
 
 export function changeFile(client: QueryClient, id: string, input: ChangeFileInput) {
   const preview: Partial<FileItem> = { ...input };
-  if (input.lifetime) {
-    const lasts = LIFETIME_MS[input.lifetime];
-    preview.endsAt = lasts === null ? null : new Date(Date.now() + lasts).toISOString();
-  }
+  if (input.lifetime) preview.endsAt = endOf(input.lifetime)?.toISOString() ?? null;
   // A new limit counts from now.
   if (input.openLimit !== undefined) preview.opens = 0;
   return makeChange(client, { id, preview, send: () => callApi('PATCH', `/files/${id}`, input) });

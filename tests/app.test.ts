@@ -7,12 +7,13 @@ import sharp from 'sharp';
 
 import { PART_SIZE } from '@/constants';
 import { getDb } from '@/db/client';
-import { files, people, sessions, uploaders } from '@/db/schema';
+import { files, people, requests, sessions, uploaders } from '@/db/schema';
 import type {
   FileItem,
   FilePage,
   Limits,
   LinkState,
+  RequestItem,
   SettingsAnswer,
   StaffFilePage,
   StartedUpload,
@@ -64,10 +65,12 @@ async function refused(status: number, method: string, path: string, options?: C
 }
 
 const plain = {
+  kind: 'file',
   type: 'text/plain',
   folderId: null,
   audience: 'anyone',
   lifetime: 'never',
+  openLimit: null,
   encrypted: false,
   width: null,
   height: null
@@ -284,6 +287,86 @@ test('a file for one open goes to one person and is then deleted', { skip }, asy
   await new Promise((done) => setTimeout(done, 300));
   assert.equal((await call('GET', `/raw/${codeOf(file)}`, { cookie })).status, 404);
   assert.equal((await getDb().select().from(files).where(eq(files.id, file.id))).length, 0);
+});
+
+test('a secret says when it was opened, and its text is gone', { skip }, async () => {
+  const secret = { kind: 'secret', name: 'Login', openLimit: 1 };
+  await refused(400, 'POST', '/api/uploads', { as: 'owner', body: { ...plain, ...secret, size: 1 } });
+  const tooLong = { ...plain, ...secret, encrypted: true, size: 1_000_000 };
+  await refused(413, 'POST', '/api/uploads', { as: 'owner', body: tooLong });
+
+  const file = await upload(text('locked'), { ...secret, encrypted: true });
+  const { cookie } = await open(file);
+  assert.equal(await (await call('GET', `/raw/${codeOf(file)}`, { cookie })).text(), 'locked');
+  await new Promise((done) => setTimeout(done, 300));
+  assert.equal((await call('GET', `/raw/${codeOf(file)}`, { cookie })).status, 404);
+
+  const { files: listed } = await read<FilePage>('GET', '/api/files', { as: 'owner' });
+  const { closedAt, size } = listed.find(({ id }) => id === file.id)!;
+  assert.ok(closedAt);
+  assert.equal(size, 0);
+  assert.deepEqual((await open(file, { cookie })).body, { status: 'gone', openedAt: closedAt });
+  await refused(404, 'PATCH', `/api/files/${file.id}`, { as: 'owner', body: { openLimit: null } });
+  await read('DELETE', `/api/files/${file.id}`, { as: 'owner' });
+  assert.deepEqual((await open(file)).body, { status: 'gone', openedAt: null });
+});
+
+test('someone with the link of a request can send, and only its owner can read', { skip }, async () => {
+  const wants = [
+    { name: 'Logo', kind: 'file' },
+    { name: 'Login', kind: 'secret' }
+  ];
+  const body = { name: 'Website', lifetime: 'week', wants };
+  await refused(401, 'POST', '/api/requests', { body });
+  const request = await read<RequestItem>('POST', '/api/requests', { as: 'owner', body });
+  const ask = `/api/ask/${request.link.split('/').at(-1)}`;
+  const [logo, login] = request.wants;
+
+  function begin(size: number, wantId = logo!.id) {
+    const input = { name: 'logo.svg', type: 'image/svg+xml', size, wantId, salt: 'A'.repeat(22) };
+    return call('POST', `${ask}/uploads`, { body: input });
+  }
+  async function send(sent: string) {
+    const { id } = (await (await begin(sent.length)).json()) as StartedUpload;
+    await read('PUT', `${ask}/uploads/${id}/0`, { body: text(sent) });
+    await read('POST', `${ask}/uploads/${id}/finish`);
+    await refused(400, 'PUT', `${ask}/uploads/${id}/0`, { body: text(sent) });
+    await refused(404, 'PUT', `/api/uploads/${id}/0`, { as: 'owner', body: text(sent) });
+  }
+  async function received() {
+    const all = await read<RequestItem[]>('GET', '/api/requests', { as: 'owner' });
+    return all.find(({ id }) => id === request.id)!.wants;
+  }
+
+  assert.equal((await begin(1, randomUUID())).status, 404);
+  assert.equal((await begin(1_000_000, login!.id)).status, 413);
+  await send('first');
+  await send('second');
+  assert.deepEqual(
+    (await received()).map(({ file }) => file?.size),
+    ['second'.length, undefined]
+  );
+  const sentAt = `/api/requests/sent/${logo!.id}`;
+  assert.equal(await (await call('GET', sentAt, { as: 'owner' })).text(), 'second');
+  await refused(401, 'GET', sentAt);
+  await Promise.all(Array.from({ length: 6 }, () => begin(100)));
+  // The one that was sent, and the last one that started.
+  assert.equal((await getDb().select().from(files).where(eq(files.wantId, logo!.id))).length, 2);
+
+  const isOwner = eq(people.id, idOf('owner'));
+  await getDb().update(people).set({ isAdmin: false }).where(isOwner);
+  assert.equal((await begin(1)).status, 404);
+  await getDb().update(people).set({ isAdmin: true }).where(isOwner);
+
+  await getDb()
+    .update(requests)
+    .set({ endsAt: new Date(Date.now() - 1) })
+    .where(eq(requests.id, request.id));
+  assert.equal((await begin(1)).status, 404);
+  assert.equal((await received()).length, 2);
+
+  await read('DELETE', `/api/requests/${request.id}`, { as: 'owner' });
+  await refused(404, 'GET', sentAt, { as: 'owner' });
 });
 
 test('a file past its time is gone', { skip }, async () => {

@@ -10,15 +10,19 @@ import type { NewUploadSettings } from '@/lib/uploads/jobs';
 
 import { AUDIENCE_CHOICES, NEW_LIFETIME_CHOICES } from './choices';
 
+/** What someone is making in the panel. */
+export type Composing = 'secret' | 'request';
+
 type UploadBarProps = {
   settings: NewUploadSettings;
   onChange: (settings: NewUploadSettings) => void;
   onPick: (files: File[]) => void;
+  onCompose: (what: Composing) => void;
 };
 
 const SELECT = 'max-stack:gap-1.75 max-stack:px-3 max-stack:text-[15px] flex-none';
 
-export function UploadBar({ settings, onChange, onPick }: UploadBarProps) {
+export function UploadBar({ settings, onChange, onPick, onCompose }: UploadBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -37,11 +41,16 @@ export function UploadBar({ settings, onChange, onPick }: UploadBarProps) {
           event.target.value = '';
         }}
       />
-      <p className='text-dim roomy:block hidden flex-1 pl-1.5 whitespace-nowrap'>or drop files anywhere</p>
+      <Button className='max-stack:flex-1' onClick={() => onCompose('secret')}>
+        New secret
+      </Button>
+      <Button className='max-stack:flex-1' onClick={() => onCompose('request')}>
+        Ask for files
+      </Button>
       <div
         role='group'
         aria-label='New uploads'
-        className='max-stack:w-full max-stack:gap-1.5 max-stack:overflow-x-auto flex [scrollbar-width:none] gap-2 rounded-full'
+        className='max-stack:w-full max-stack:gap-1.5 max-stack:overflow-x-auto stack:ml-auto flex [scrollbar-width:none] gap-2 rounded-full'
       >
         <Select
           label='Delete new uploads'

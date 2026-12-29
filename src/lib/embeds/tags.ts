@@ -45,7 +45,10 @@ function pictureOf({ size, type, hasThumb, width, height }: StoredFile, raw: str
 
 export async function describeLink(code: string): Promise<Metadata> {
   const shown = await findEmbed(code);
-  if (!shown) return HIDDEN;
+  if (!shown) {
+    const isSecret = (await findLink(code))?.kind === 'secret';
+    return isSecret ? { ...HIDDEN, title: { absolute: 'A shared secret' } } : HIDDEN;
+  }
   const { file, embed, text } = shown;
   const origin = originOf(file.domain);
   const raw = `${origin}/raw/${file.code}`;

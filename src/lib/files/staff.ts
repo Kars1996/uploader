@@ -13,6 +13,7 @@ import { findPage, isLive } from './items';
 function toStaffFile(file: StoredFile, { id, name, username, picture }: Person): StaffFile {
   return {
     id: file.id,
+    kind: file.kind,
     name: file.name,
     type: file.type,
     size: file.size,
@@ -33,7 +34,8 @@ function toStaffFile(file: StoredFile, { id, name, username, picture }: Person):
 type Wanted = { person?: string; word?: string; after?: string };
 
 export async function listEveryonesFiles({ person, word, after }: Wanted): Promise<StaffFilePage> {
-  const { rows, next } = await findPage({ which: person ? eq(files.personId, person) : undefined, word, after });
+  const which = and(isLive(), person ? eq(files.personId, person) : undefined);
+  const { rows, next } = await findPage({ which, word, after });
   return { files: rows.map((row) => toStaffFile(row.file, row.person)), next };
 }
 

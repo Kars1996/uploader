@@ -2,7 +2,7 @@ import 'server-only';
 
 import { stat } from 'node:fs/promises';
 
-import { and, inArray, isNull, lt, or, type SQL } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lt, or, type SQL } from 'drizzle-orm';
 
 import { getDb } from '@/db/client';
 import { files, sessions } from '@/db/schema';
@@ -24,16 +24,29 @@ export async function deleteFiles(which: SQL) {
   return gone.length;
 }
 
+/** Deletes files that had their last open. The row of a secret stays, to tell its owner when that was. */
+export async function deleteOpened(which: SQL) {
+  await deleteFiles(and(which, eq(files.kind, 'file'))!);
+  const secrets = await getDb()
+    .select({ id: files.id })
+    .from(files)
+    .where(and(which, eq(files.kind, 'secret'), gt(files.size, 0)));
+  for (const { id } of secrets) {
+    await removeFromDisk(id);
+    await getDb().update(files).set({ size: 0 }).where(eq(files.id, id));
+  }
+}
+
 /** Deletes files past their time, files with no opens left and uploads that nobody finished. */
 export async function removeEnded() {
   const now = Date.now();
   await deleteFiles(
     or(
       lt(files.endsAt, new Date(now)),
-      lt(files.closedAt, new Date(now - LAST_OPEN_MS)),
-      and(isNull(files.code), lt(files.createdAt, new Date(now - UNFINISHED_MS)))
+      and(isNull(files.code), isNull(files.sentAt), lt(files.createdAt, new Date(now - UNFINISHED_MS)))
     )!
   );
+  await deleteOpened(lt(files.closedAt, new Date(now - LAST_OPEN_MS)));
   await getDb()
     .delete(sessions)
     .where(lt(sessions.expiresAt, new Date(now)));

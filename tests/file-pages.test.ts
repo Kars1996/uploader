@@ -46,9 +46,10 @@ test('takes a file out of the folder it left, and keeps its place when it is rep
 });
 
 test('a file ends when its time is over or its opens are used up', () => {
-  const file = { endsAt: null, openLimit: null, opens: 9 };
+  const file = { kind: 'file', endsAt: null, openLimit: null, opens: 9 } as const;
   assert.equal(hasEnded(file, 0), false);
   assert.equal(hasEnded({ ...file, openLimit: 5 }, 0), true);
+  assert.equal(hasEnded({ ...file, kind: 'secret', openLimit: 5 }, 0), false);
   assert.equal(hasEnded({ ...file, endsAt: new Date(HOUR_MS).toISOString() }, HOUR_MS - 1), false);
   assert.equal(hasEnded({ ...file, endsAt: new Date(HOUR_MS).toISOString() }, HOUR_MS), true);
 });

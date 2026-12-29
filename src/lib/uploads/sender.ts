@@ -1,25 +1,25 @@
 import { TAG_SIZE } from '@/constants';
 import { ApiError } from '@/lib/api';
-import type { FileItem, StartedUpload, StartUploadInput } from '@/lib/contract';
+import type { StartedUpload } from '@/lib/contract';
 import { encryptPart } from '@/lib/crypto/file-key';
 
 import { pauseUntilOnline, withRetries, type Pause } from './retry';
 import type { Transport } from './transport';
 
-type SenderOptions = {
+type SenderOptions<Input, Finished> = {
   /** The bytes before they are encrypted. */
   blob: Blob;
-  input: StartUploadInput;
+  input: Input;
   /** Encrypts each part. `null` sends the file as it is. */
   key: CryptoKey | null;
-  transport: Transport;
+  transport: Transport<Input, Finished>;
   signal: AbortSignal;
   pause?: Pause;
 };
 
-export type Sender = {
+export type Sender<Finished> = {
   /** Sends the file. After a failure, call it again to go on from the part that failed. */
-  send: (onProgress: (done: number) => void) => Promise<FileItem>;
+  send: (onProgress: (done: number) => void) => Promise<Finished>;
   /** Tells the server to throw away what it has. */
   discard: () => void;
   isFinishing: () => boolean;
@@ -33,7 +33,14 @@ async function readPart(blob: Blob, from: number, to: number) {
   }
 }
 
-export function createSender({ blob, input, key, transport, signal, pause = pauseUntilOnline }: SenderOptions): Sender {
+export function createSender<Input extends { size: number }, Finished>({
+  blob,
+  input,
+  key,
+  transport,
+  signal,
+  pause = pauseUntilOnline
+}: SenderOptions<Input, Finished>): Sender<Finished> {
   let started: StartedUpload | null = null;
   let nextPart = 0;
   let isFinishing = false;

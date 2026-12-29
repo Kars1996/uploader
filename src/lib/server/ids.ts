@@ -8,3 +8,7 @@ export function isId(text: string) {
 export function readId(text: string) {
   return isId(text) ? text : notFound();
 }
+
+export function readPartNumber(text: string) {
+  return /^\d{1,7}$/.test(text) ? Number(text) : notFound();
+}

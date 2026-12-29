@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { ShareView } from '@/components/features/share/share-view';
 import { describeLink, findEmbed } from '@/lib/embeds/tags';
 import { env } from '@/lib/env';
-import { getLinkState } from '@/lib/links/state';
+import { findLink, getLinkState } from '@/lib/links/state';
 
 export async function generateMetadata({ params }: PageProps<'/[code]'>): Promise<Metadata> {
   return describeLink((await params).code);
@@ -29,6 +29,7 @@ export default async function SharePage({ params }: PageProps<'/[code]'>) {
   return (
     <ShareView
       code={code}
+      kind={(await findLink(code))?.kind ?? 'file'}
       first={await getLinkState(code)}
       host={new URL(env.url).host}
       canReport={Boolean(env.mail)}

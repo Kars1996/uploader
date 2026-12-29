@@ -5,13 +5,15 @@ import {
   EMBED_STYLES,
   FILE_LIMITS_MB,
   FOLDER_NAME_MAX,
+  KINDS,
   LIFETIMES,
   LINK_STYLES,
   NAME_MAX,
   OPEN_LIMITS,
   PASSWORD_MAX,
   PICTURE_SIZES,
-  STORAGE_LIMITS_MB
+  STORAGE_LIMITS_MB,
+  WANTS_MAX
 } from '@/constants';
 
 /** Takes out letters that break a file name, and hidden ones that turn text around to fake an extension. */
@@ -23,7 +25,10 @@ export function cleanName(name: string) {
 }
 
 const audience = z.enum(AUDIENCES);
+const kind = z.enum(KINDS);
 const lifetime = z.enum(LIFETIMES);
+const openLimit = z.union(OPEN_LIMITS.map((limit) => z.literal(limit)));
+const title = z.string().trim().min(1, 'Give it a name.').max(NAME_MAX, 'That name is too long.');
 const fileName = z
   .string()
   .transform(cleanName)
@@ -44,6 +49,7 @@ export const listStaffFilesInput = listFilesInput.omit({ folder: true }).extend(
 });
 
 export const startUploadInput = z.object({
+  kind,
   name: fileName,
   type: z.string().max(200),
   /** Bytes that will be sent. For an encrypted file, that includes the tags. */
@@ -51,6 +57,7 @@ export const startUploadInput = z.object({
   folderId: z.uuid().nullable(),
   audience,
   lifetime,
+  openLimit,
   encrypted: z.boolean(),
   /** The size of a picture or video in pixels, when the browser knows it. */
   width: z.int().positive().max(100_000).nullable(),
@@ -67,11 +74,31 @@ export const changeFileInput = z
     audience,
     password,
     lifetime,
-    openLimit: z.union(OPEN_LIMITS.map((limit) => z.literal(limit))),
+    openLimit,
     embed: z.boolean()
   })
   .partial();
 export type ChangeFileInput = z.infer<typeof changeFileInput>;
+
+export const addRequestInput = z.object({
+  name: title,
+  lifetime,
+  wants: z
+    .array(z.object({ name: title, kind }))
+    .min(1)
+    .max(WANTS_MAX)
+});
+export type AddRequestInput = z.infer<typeof addRequestInput>;
+
+export const changeRequestInput = addRequestInput.omit({ wants: true }).partial();
+export type ChangeRequestInput = z.infer<typeof changeRequestInput>;
+
+/** What someone without an account sends to a request. It is always encrypted. */
+export const sendInput = startUploadInput.pick({ name: true, type: true, size: true }).extend({
+  wantId: z.uuid(),
+  salt: z.string().regex(/^[\w-]{22}$/)
+});
+export type SendInput = z.infer<typeof sendInput>;
 
 /** A KARS ID username or an email, for a guest or someone who may upload. */
 export const personInput = z.object({

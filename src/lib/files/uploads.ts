@@ -4,10 +4,11 @@ import { randomUUID } from 'node:crypto';
 
 import { and, eq, isNull } from 'drizzle-orm';
 
-import { PART_SIZE, TAG_SIZE } from '@/constants';
+import { PART_SIZE, SECRET_MAX, TAG_SIZE, type Kind } from '@/constants';
 import { getDb } from '@/db/client';
 import { files, guests, type StoredFile } from '@/db/schema';
 import type { StartedUpload, StartUploadInput } from '@/lib/contract';
+import { endOf } from '@/lib/lifetime';
 import { makePassword } from '@/lib/passwords';
 import { getSettings } from '@/lib/people/settings';
 import { notFound, Refused } from '@/lib/server/refused';
@@ -18,57 +19,70 @@ import { checkRoom } from '@/lib/storage/limits';
 import { cleanPicture, readPicture } from '@/lib/storage/pictures';
 import { cleanType } from '@/lib/storage/types';
 
-import { checkFolder, endOf } from './change';
-import { makeCode } from './codes';
+import { checkFolder } from './change';
+import { withFreeCode } from './codes';
 import { findOwnFile, toItem } from './items';
 
-const CODE_TRIES = 12;
-const UNIQUE_VIOLATION = '23505';
+// A letter takes up to four bytes.
+const SECRET_BYTES = SECRET_MAX * 4;
 
-export async function startUpload(personId: string, input: StartUploadInput): Promise<StartedUpload> {
-  await checkFolder(personId, input.folderId);
-  const replaced = input.replaces ? await findOwnFile(personId, input.replaces) : null;
-  await checkRoom({ personId, size: input.size, freed: replaced?.size });
-  const { replaces, ...upload } = input;
+/** A secret is shown whole on a page, so it has to stay small. */
+export function checkSecret({ kind, encrypted, size }: { kind: Kind; encrypted: boolean; size: number }) {
+  if (kind !== 'secret') return;
+  if (!encrypted) throw new Refused('bad_request', 'A secret has to be encrypted.');
+  if (size > SECRET_BYTES) throw new Refused('too_big', 'That secret is too long.');
+}
+
+/** Makes an empty file on the disk and its row. The parts come next. */
+export async function createUpload(upload: Omit<typeof files.$inferInsert, 'id'>): Promise<StartedUpload> {
   const id = randomUUID();
   await createFile(id);
   await getDb()
     .insert(files)
-    .values({
-      ...upload,
-      id,
-      personId,
-      type: cleanType(input.type),
-      sealedPassword: input.audience === 'password' ? seal(makePassword()) : null,
-      replacesId: replaces
-    });
+    .values({ ...upload, id, type: cleanType(upload.type) });
   return { id, partSize: PART_SIZE };
 }
 
+export async function startUpload(personId: string, input: StartUploadInput): Promise<StartedUpload> {
+  checkSecret(input);
+  await checkFolder(personId, input.folderId);
+  const replaced = input.replaces ? await findOwnFile(personId, input.replaces) : null;
+  await checkRoom({ personId, size: input.size, freed: replaced?.size });
+  const { replaces, ...upload } = input;
+  return createUpload({
+    ...upload,
+    personId,
+    sealedPassword: input.audience === 'password' ? seal(makePassword()) : null,
+    replacesId: replaces
+  });
+}
+
+/** An upload of someone's own. What was sent to their requests is not. */
+function isUpload(personId: string, id: string) {
+  return and(eq(files.id, id), eq(files.personId, personId), isNull(files.wantId))!;
+}
+
 async function findUpload(personId: string, id: string) {
-  const [upload] = await getDb()
-    .select()
-    .from(files)
-    .where(and(eq(files.id, id), eq(files.personId, personId)));
+  const [upload] = await getDb().select().from(files).where(isUpload(personId, id));
   return upload ?? notFound();
 }
 
-export async function savePart(personId: string, id: string, part: number, body: ReadableStream<Uint8Array> | null) {
-  const upload = await findUpload(personId, id);
-  if (upload.code) throw new Refused('bad_request', 'That upload is already finished.');
-  const partSize = PART_SIZE + (upload.encrypted ? TAG_SIZE : 0);
+export type UploadPart = { part: number; body: ReadableStream<Uint8Array> | null };
+
+export async function writeUpload({ id, encrypted, size, code, sentAt }: StoredFile, { part, body }: UploadPart) {
+  if (code || sentAt) throw new Refused('bad_request', 'That upload is already finished.');
+  const partSize = PART_SIZE + (encrypted ? TAG_SIZE : 0);
   const from = part * partSize;
-  if (!body || from >= upload.size) throw new Refused('bad_request', 'That part is not in this file.');
-  await writePart({ id, from, size: Math.min(partSize, upload.size - from), body });
+  if (!body || from >= size) throw new Refused('bad_request', 'That part is not in this file.');
+  await writePart({ id, from, size: Math.min(partSize, size - from), body });
+}
+
+export async function savePart(personId: string, id: string, part: UploadPart) {
+  await writeUpload(await findUpload(personId, id), part);
 }
 
 export async function cancelUpload(personId: string, id: string) {
-  await deleteFiles(and(eq(files.id, id), eq(files.personId, personId), isNull(files.code))!);
-}
-
-function isTaken(error: unknown) {
-  const cause = error instanceof Error ? (error.cause ?? error) : null;
-  return cause !== null && typeof cause === 'object' && 'code' in cause && cause.code === UNIQUE_VIOLATION;
+  await deleteFiles(and(isUpload(personId, id), isNull(files.code))!);
 }
 
 /** What a file keeps when another one takes its place. */
@@ -80,30 +94,25 @@ function keptFrom(old: StoredFile) {
 /** Gives the file its link. Until then nobody can open it. */
 async function publish(upload: StoredFile, change: Partial<StoredFile>) {
   const { domain, linkStyle } = await getSettings(upload.personId);
-  for (let attempt = 0; attempt < CODE_TRIES; attempt += 1) {
-    try {
-      return await getDb().transaction(async (tx) => {
-        const [old] = upload.replacesId
-          ? await tx.select().from(files).where(eq(files.id, upload.replacesId)).for('update')
-          : [];
-        const kept = old ? keptFrom(old) : {};
-        const code = makeCode(linkStyle, old?.name ?? upload.name, attempt);
-        const [file] = await tx
-          .update(files)
-          .set({ ...change, ...kept, code, domain, replacesId: null })
-          .where(and(eq(files.id, upload.id), isNull(files.code)))
-          .returning();
-        if (file && old) {
-          await tx.update(guests).set({ fileId: file.id }).where(eq(guests.fileId, old.id));
-          await tx.delete(files).where(eq(files.id, old.id));
-        }
-        return { file: file ?? notFound(), oldId: old?.id };
-      });
-    } catch (error) {
-      if (!isTaken(error)) throw error;
-    }
-  }
-  throw new Error('No free code was found for a link.');
+  return withFreeCode(linkStyle, (codeFor) =>
+    getDb().transaction(async (tx) => {
+      const [old] = upload.replacesId
+        ? await tx.select().from(files).where(eq(files.id, upload.replacesId)).for('update')
+        : [];
+      const kept = old ? keptFrom(old) : {};
+      const code = codeFor(old?.name ?? upload.name);
+      const [file] = await tx
+        .update(files)
+        .set({ ...change, ...kept, code, domain, replacesId: null })
+        .where(and(eq(files.id, upload.id), isNull(files.code)))
+        .returning();
+      if (file && old) {
+        await tx.update(guests).set({ fileId: file.id }).where(eq(guests.fileId, old.id));
+        await tx.delete(files).where(eq(files.id, old.id));
+      }
+      return { file: file ?? notFound(), oldId: old?.id };
+    })
+  );
 }
 
 export async function finishStored(upload: StoredFile) {
@@ -119,10 +128,14 @@ export async function finishStored(upload: StoredFile) {
   return file;
 }
 
+export async function checkComplete({ id, size }: StoredFile) {
+  if ((await sizeOnDisk(id)) !== size) throw new Refused('bad_request', 'The upload is not complete.');
+}
+
 export async function finishUpload(personId: string, id: string) {
   const upload = await findUpload(personId, id);
   // The answer to an earlier try may have been lost on the way.
   if (upload.code) return toItem(upload);
-  if ((await sizeOnDisk(id)) !== upload.size) throw new Refused('bad_request', 'The upload is not complete.');
+  await checkComplete(upload);
   return toItem(await finishStored(upload));
 }
