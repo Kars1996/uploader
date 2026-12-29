@@ -1,5 +1,5 @@
 import { ApiError, callApi, readAnswer } from '@/lib/api';
-import type { FileItem, StartedUpload, StartUploadInput } from '@/lib/contract';
+import type { FileItem, SendInput, StartedUpload, StartUploadInput } from '@/lib/contract';
 
 const STALLED_MS = 60_000;
 
@@ -13,15 +13,15 @@ type SendingPart = {
 };
 
 /** The requests of one upload. Tests replace it. */
-export type Transport = {
-  start: (input: StartUploadInput) => Promise<StartedUpload>;
+export type Transport<Input, Finished> = {
+  start: (input: Input) => Promise<StartedUpload>;
   sendPart: (sending: SendingPart) => Promise<void>;
-  finish: (uploadId: string) => Promise<FileItem>;
+  finish: (uploadId: string) => Promise<Finished>;
   cancel: (uploadId: string) => void;
 };
 
 // `fetch` can't tell how much of a body was sent.
-function sendPart({ uploadId, part, bytes, signal, onSent }: SendingPart) {
+function sendPart(uploads: string, { uploadId, part, bytes, signal, onSent }: SendingPart) {
   return new Promise<void>((resolve, reject) => {
     const request = new XMLHttpRequest();
     let stalled: ReturnType<typeof setTimeout>;
@@ -57,19 +57,29 @@ function sendPart({ uploadId, part, bytes, signal, onSent }: SendingPart) {
     };
 
     signal.addEventListener('abort', abort);
-    request.open('PUT', `/api/uploads/${uploadId}/${part}`);
+    request.open('PUT', `/api${uploads}/${uploadId}/${part}`);
     request.setRequestHeader('content-type', 'application/octet-stream');
     request.send(bytes);
     watch();
   });
 }
 
-export const transport: Transport = {
-  start: (input) => callApi('POST', '/uploads', input),
-  sendPart,
-  finish: (uploadId) => callApi('POST', `/uploads/${uploadId}/finish`),
-  cancel(uploadId) {
-    // The server clears uploads that were never finished, so a lost answer is fine.
-    callApi('DELETE', `/uploads/${uploadId}`).catch(() => {});
-  }
-};
+/** `uploads` is where the requests go, after `/api`. */
+function createTransport<Input, Finished>(uploads: string): Transport<Input, Finished> {
+  return {
+    start: (input) => callApi('POST', uploads, input),
+    sendPart: (sending) => sendPart(uploads, sending),
+    finish: (uploadId) => callApi('POST', `${uploads}/${uploadId}/finish`),
+    cancel(uploadId) {
+      // The server clears uploads that were never finished, so a lost answer is fine.
+      callApi('DELETE', `${uploads}/${uploadId}`).catch(() => {});
+    }
+  };
+}
+
+export const transport = createTransport<StartUploadInput, FileItem>('/uploads');
+
+/** For someone who sends files to a request. */
+export function createAskTransport(code: string) {
+  return createTransport<SendInput, void>(`/ask/${code}/uploads`);
+}

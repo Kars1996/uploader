@@ -1,8 +1,9 @@
-import { NAME_MAX, type Audience, type Lifetime } from '@/constants';
+import type { Audience, Kind, Lifetime, OpenLimit } from '@/constants';
 import type { FileItem } from '@/lib/contract';
 import { encryptedSize, makeFileKey, readFileKey } from '@/lib/crypto/file-key';
 import { removeLocation } from '@/lib/photos/remove-location';
 
+import { fitName } from './fit-name';
 import { readLooks } from './looks';
 import type { Job, Report } from './queue';
 import { readFile } from './read-file';
@@ -14,20 +15,15 @@ const MOST_CLEANED_BYTES = 100 * 1024 * 1024;
 
 export type NewUploadSettings = { lifetime: Lifetime; audience: Audience; encrypted: boolean };
 
+export type UploadSettings = NewUploadSettings & { kind: Kind; openLimit: OpenLimit };
+
 type Prepared = {
   blob: Blob;
   name: string;
   folderId: string | null;
-  settings: NewUploadSettings;
+  settings: UploadSettings;
   replaces?: string;
 };
-
-/** Cuts a name that is too long, and keeps its ending. */
-function fitName(name: string) {
-  if (name.length <= NAME_MAX) return name;
-  const ending = /\.\w{1,10}$/.exec(name)?.[0] ?? '';
-  return name.slice(0, NAME_MAX - ending.length).trimEnd() + ending;
-}
 
 async function withoutLocation(blob: Blob) {
   if (!blob.type.startsWith('image/') || blob.size > MOST_CLEANED_BYTES) return blob;
@@ -60,7 +56,7 @@ type JobOptions = {
 function createJob({ prepare, readShare = 0, onFinished }: JobOptions): Job {
   const controller = new AbortController();
   const { signal } = controller;
-  let ready: { sender: Sender; keyText: string | null } | null = null;
+  let ready: { sender: Sender<FileItem>; keyText: string | null } | null = null;
 
   return {
     async run(report) {
@@ -82,7 +78,7 @@ function createJob({ prepare, readShare = 0, onFinished }: JobOptions): Job {
 type FileJobOptions = {
   picked: File;
   folderId: string | null;
-  settings: NewUploadSettings;
+  settings: UploadSettings;
   shouldRemoveLocation: () => Promise<boolean>;
   onFinished: (file: FileItem) => void;
 };
@@ -103,8 +99,9 @@ export function createReplaceJob(file: FileItem, onFinished: (file: FileItem) =>
   return createJob({
     async prepare(report, signal) {
       const blob = await readFile(file, (done) => report({ done: done * readShare }), signal);
-      const { id, name, folderId, lifetime, audience, encrypted } = file;
-      return { blob, name, folderId, settings: { lifetime, audience, encrypted: !encrypted }, replaces: id };
+      const { id, kind, name, folderId, lifetime, openLimit, audience, encrypted } = file;
+      const settings = { kind, lifetime, openLimit, audience, encrypted: !encrypted };
+      return { blob, name, folderId, settings, replaces: id };
     },
     readShare,
     onFinished

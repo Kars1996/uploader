@@ -17,15 +17,27 @@ function toBytes(text: string) {
   return Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (letter) => letter.charCodeAt(0));
 }
 
-/** Makes a key as the text that goes after the `#` of a link. */
+/** Makes a key as the text that goes after the `#` of a link. A salt is made the same way. */
 export function makeFileKey() {
   return toText(crypto.getRandomValues(new Uint8Array(16)));
 }
 
+export function isFileKey(text: string) {
+  return /^[\w-]{22}$/.test(text);
+}
+
 /** Returns `null` for text that is not a key. */
 export async function readFileKey(text: string): Promise<CryptoKey | null> {
-  if (!/^[\w-]{22}$/.test(text)) return null;
+  if (!isFileKey(text)) return null;
   return crypto.subtle.importKey('raw', toBytes(text), 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+
+/** Many files are sent with the key of one request. A new salt for each makes a key that only that file has. */
+export async function readSentKey(text: string, salt: string): Promise<CryptoKey | null> {
+  if (!isFileKey(text)) return null;
+  const shared = await crypto.subtle.importKey('raw', toBytes(text), 'HKDF', false, ['deriveKey']);
+  const how = { name: 'HKDF', hash: 'SHA-256', salt: toBytes(salt), info: new Uint8Array() };
+  return crypto.subtle.deriveKey(how, shared, { name: 'AES-GCM', length: 128 }, false, ['encrypt', 'decrypt']);
 }
 
 function nonceOf(part: number, isLast: boolean) {
