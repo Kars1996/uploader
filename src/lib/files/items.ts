@@ -10,10 +10,20 @@ import { hostOf } from '@/lib/people/settings';
 import { isId } from '@/lib/server/ids';
 import { notFound } from '@/lib/server/refused';
 import { unseal } from '@/lib/server/secret';
+import { deleteFiles } from '@/lib/storage/cleanup';
 
-/** Files that are finished and not over. Cleaning up runs only each minute, so every query asks this too. */
+/** Files that are finished and not past their time. A secret that had its last open stays, without its text. */
+function isListed() {
+  return and(
+    isNotNull(files.code),
+    or(isNull(files.closedAt), eq(files.kind, 'secret')),
+    or(isNull(files.endsAt), gt(files.endsAt, new Date()))
+  )!;
+}
+
+/** Files that can be opened. Cleaning up runs only each minute, so every query asks this too. */
 export function isLive() {
-  return and(isNotNull(files.code), isNull(files.closedAt), or(isNull(files.endsAt), gt(files.endsAt, new Date())))!;
+  return and(isListed(), isNull(files.closedAt))!;
 }
 
 async function guestsOf(ids: string[]) {
@@ -36,6 +46,7 @@ async function toItems(rows: StoredFile[]): Promise<FileItem[]> {
   const invited = await guestsOf(rows.map(({ id }) => id));
   return rows.map((file) => ({
     id: file.id,
+    kind: file.kind,
     name: file.name,
     type: file.type,
     size: file.size,
@@ -48,6 +59,7 @@ async function toItems(rows: StoredFile[]): Promise<FileItem[]> {
     endsAt: file.endsAt?.toISOString() ?? null,
     openLimit: file.openLimit,
     opens: file.opens,
+    closedAt: file.closedAt?.toISOString() ?? null,
     encrypted: file.encrypted,
     embed: file.embed,
     width: file.width,
@@ -71,6 +83,10 @@ export async function findOwnFile(personId: string, id: string) {
   return file ?? notFound();
 }
 
+export async function deleteOwnFile(personId: string, id: string) {
+  await deleteFiles(and(eq(files.id, id), eq(files.personId, personId), isListed())!);
+}
+
 function readCursor(after: string): SQL | undefined {
   const [time = '', id = ''] = after.split('_');
   const createdAt = new Date(time);
@@ -78,18 +94,16 @@ function readCursor(after: string): SQL | undefined {
   return or(lt(files.createdAt, createdAt), and(eq(files.createdAt, createdAt), lt(files.id, id)));
 }
 
-type Wanted = { which?: SQL; word?: string; after?: string };
+type Wanted = { which: SQL | undefined; word?: string; after?: string };
 
-/** One page of live files, the newest first, with whoever uploaded each. */
+/** One page of files, the newest first, with whoever uploaded each. */
 export async function findPage({ which, word, after }: Wanted) {
   const text = word?.trim().replace(/[\\%_]/g, '\\$&');
   const rows = await getDb()
     .select({ file: files, person: people })
     .from(files)
     .innerJoin(people, eq(people.id, files.personId))
-    .where(
-      and(isLive(), which, text ? ilike(files.name, `%${text}%`) : undefined, after ? readCursor(after) : undefined)
-    )
+    .where(and(which, text ? ilike(files.name, `%${text}%`) : undefined, after ? readCursor(after) : undefined))
     .orderBy(desc(files.createdAt), desc(files.id))
     .limit(PAGE_SIZE + 1);
   const page = rows.slice(0, PAGE_SIZE);
@@ -103,7 +117,7 @@ export async function findPage({ which, word, after }: Wanted) {
 type OwnWanted = Omit<Wanted, 'which'> & { folder?: string };
 
 export async function listFiles(personId: string, { folder, word, after }: OwnWanted): Promise<FilePage> {
-  const which = and(eq(files.personId, personId), folder ? eq(files.folderId, folder) : undefined);
+  const which = and(isListed(), eq(files.personId, personId), folder ? eq(files.folderId, folder) : undefined);
   const { rows, next } = await findPage({ which, word, after });
   return { files: await toItems(rows.map(({ file }) => file)), next };
 }

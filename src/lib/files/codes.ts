@@ -9,9 +9,11 @@ const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
 const SHORT = 6;
 const LONG = 16;
 const SLUG_MAX = 80;
+const TRIES = 12;
+const UNIQUE_VIOLATION = '23505';
 
 const TAKEN_BY_PAGES = new Set(
-  'admin api brand callback embeds files home kars-id login logout raw settings up icon.png apple-icon.png favicon.ico robots.txt sitemap.xml'.split(
+  'admin api ask brand callback embeds files home kars-id login logout raw settings up icon.png apple-icon.png favicon.ico robots.txt sitemap.xml'.split(
     ' '
   )
 );
@@ -33,7 +35,7 @@ function slugOf(name: string) {
 }
 
 /** Makes the end of a link. `attempt` counts from 0 and goes up when the last one was taken. */
-export function makeCode(style: LinkStyle, name: string, attempt: number): string {
+function makeCode(style: LinkStyle, name: string, attempt: number): string {
   if (style === 'long') return randomCode(LONG);
   const slug = style === 'name' ? slugOf(name) : '';
   if (!slug) return freeOfPages(randomCode(SHORT + Math.floor(attempt / 3)));
@@ -45,4 +47,24 @@ export function makeCode(style: LinkStyle, name: string, attempt: number): strin
 
 function freeOfPages(code: string) {
   return TAKEN_BY_PAGES.has(code) ? `${code}-${randomCode(4)}` : code;
+}
+
+function isTaken(error: unknown) {
+  const cause = error instanceof Error ? (error.cause ?? error) : null;
+  return cause !== null && typeof cause === 'object' && 'code' in cause && cause.code === UNIQUE_VIOLATION;
+}
+
+/** Runs `save` until the database takes the code. `codeFor` gives another code for a name each time. */
+export async function withFreeCode<Saved>(
+  style: LinkStyle,
+  save: (codeFor: (name: string) => string) => Promise<Saved>
+) {
+  for (let attempt = 0; attempt < TRIES; attempt += 1) {
+    try {
+      return await save((name) => makeCode(style, name, attempt));
+    } catch (error) {
+      if (!isTaken(error)) throw error;
+    }
+  }
+  throw new Error('No free code was found for a link.');
 }
