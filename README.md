@@ -27,6 +27,8 @@ Everything else is fair game, whether you want a piece of the code or just an id
 - **Links that delete themselves**: after an hour, a day, a week or a month, or after a set number of opens
 - **A say in who opens it**: anyone with the link, anyone with the password, or only the people you name
 - **End-to-end encryption**: turn it on for a file and it's encrypted in your browser. The key stays in the link, so the server can't read the file
+- **Secrets**: paste a password or a `.env` file and send it as a link. It's always encrypted, and deleted once someone opens it. You can see when that was
+- **Asking for files**: list what you need and send one link. People don't need an account to answer, and what they send is encrypted on their device
 - **Discord embeds**: edit the title, text, picture and colour with a live preview, with a different embed for each folder
 - **Uploads from other apps**: a ShareX config, or one command
 
@@ -39,6 +41,8 @@ Files can be up to 2 GB and each person can keep 20 GB. Admins change both in th
 ## What the server can see
 
 Admins can open any file that isn't encrypted, and delete any file. For an encrypted file they see its name, size and owner, and nothing inside it. If you lose the link to an encrypted file, nobody can open it again.
+
+Secrets, and everything people send you through a request, are always encrypted. The key of a request stays in the browser that made it, so keep the full link if you want to open the files somewhere else.
 
 ## Run it
 
@@ -72,6 +76,7 @@ Put `DATABASE_URL=postgres://uploader:uploader@localhost:5440/uploader` in `.env
 | `src/components/features` | One folder for each screen |
 | `src/lib/contract` | What the API takes and answers, shared by both sides |
 | `src/lib/files`, `src/lib/links` | Uploading, and who can open a link |
+| `src/lib/requests` | Asking for files, and taking in what people send |
 | `src/lib/crypto` | The encryption that runs in the browser |
 | `src/db` | Tables and migrations |
 
