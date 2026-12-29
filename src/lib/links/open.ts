@@ -11,7 +11,7 @@ import { Refused } from '@/lib/server/refused';
 import { sameText, unseal } from '@/lib/server/secret';
 
 import { giveOpen, givePassword } from './grants';
-import { findLink, openState, readState } from './state';
+import { findLink, goneState, openState, readState } from './state';
 
 const WAIT_MINUTES = 15;
 
@@ -45,7 +45,10 @@ async function countOpen(file: StoredFile): Promise<LinkState> {
     })
     .where(and(eq(files.id, file.id), isNull(files.closedAt), lt(files.opens, files.openLimit)))
     .returning();
-  if (!counted) return { status: 'gone' };
+  if (!counted) {
+    const [closed] = await getDb().select().from(files).where(eq(files.id, file.id));
+    return goneState(closed ?? null);
+  }
   const isLast = counted.closedAt !== null;
   await giveOpen(counted, { isLast });
   return openState(counted, isLast);

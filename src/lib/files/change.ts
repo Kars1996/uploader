@@ -2,20 +2,16 @@ import 'server-only';
 
 import { and, eq } from 'drizzle-orm';
 
-import { GUESTS_MAX, LIFETIME_MS, type Lifetime } from '@/constants';
+import { GUESTS_MAX } from '@/constants';
 import { getDb } from '@/db/client';
 import { files, folders, guests } from '@/db/schema';
 import type { ChangeFileInput } from '@/lib/contract';
+import { endOf } from '@/lib/lifetime';
 import { makePassword } from '@/lib/passwords';
 import { notFound, Refused } from '@/lib/server/refused';
 import { seal } from '@/lib/server/secret';
 
 import { findOwnFile, isOwn, toItem } from './items';
-
-export function endOf(lifetime: Lifetime) {
-  const lasts = LIFETIME_MS[lifetime];
-  return lasts === null ? null : new Date(Date.now() + lasts);
-}
 
 export async function checkFolder(personId: string, folderId: string | null | undefined) {
   if (!folderId) return;
