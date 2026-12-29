@@ -1,4 +1,4 @@
-import type { Audience, Lifetime, LinkStyle, OpenLimit } from '@/constants';
+import type { Audience, Kind, Lifetime, LinkStyle, OpenLimit } from '@/constants';
 
 import type { Embed } from './inputs';
 
@@ -25,6 +25,7 @@ export type ErrorCode =
 
 export type FileItem = {
   id: string;
+  kind: Kind;
   name: string;
   type: string;
   size: number;
@@ -39,6 +40,8 @@ export type FileItem = {
   endsAt: string | null;
   openLimit: OpenLimit;
   opens: number;
+  /** When a secret had its last open. Only its name is left then. */
+  closedAt: string | null;
   encrypted: boolean;
   embed: boolean;
   width: number | null;
@@ -53,6 +56,43 @@ export type Guest = { value: string; name: string | null; picture: string | null
 export type FilePage = { files: FileItem[]; next: string | null };
 
 export type Folder = { id: string; name: string };
+
+export type RequestItem = {
+  id: string;
+  name: string;
+  /** The link without `https://` and without the key. */
+  link: string;
+  /** Always, so the parts that show a file's link and lock take a request too. */
+  encrypted: true;
+  lifetime: Lifetime;
+  /** An ISO date. */
+  endsAt: string | null;
+  wants: Want[];
+  createdAt: string;
+};
+
+export type Want = {
+  id: string;
+  name: string;
+  kind: Kind;
+  /** `null` until it was sent. */
+  file: SentFile | null;
+};
+
+export type SentFile = {
+  name: string;
+  type: string;
+  size: number;
+  /** Makes the key of this file from the key of the request. */
+  salt: string;
+};
+
+/** What someone sees at the link of a request. */
+export type AskState = {
+  /** The name of whoever asks. */
+  from: string;
+  wants: (Pick<Want, 'id' | 'name' | 'kind'> & { isSent: boolean })[];
+};
 
 export type StartedUpload = { id: string; partSize: number };
 
@@ -99,7 +139,8 @@ export type Viewer = {
 
 /** What someone sees at a link. */
 export type LinkState =
-  | { status: 'gone' }
+  /** `openedAt` is when a secret had its last open. */
+  | { status: 'gone'; openedAt: string | null }
   | { status: 'password' }
   /** Nobody is signed in. `signIn` is where to go. */
   | { status: 'signed_out'; signIn: string }
@@ -110,6 +151,7 @@ export type LinkState =
   | { status: 'open'; file: OpenFile };
 
 export type OpenFile = {
+  kind: Kind;
   name: string;
   type: string;
   size: number;
@@ -127,6 +169,7 @@ export type StaffPerson = { id: string; name: string; username: string | null; p
 /** A file of anyone, as an admin sees it. It never has the password or the invited people. */
 export type StaffFile = {
   id: string;
+  kind: Kind;
   name: string;
   type: string;
   size: number;
