@@ -5,15 +5,16 @@ import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 
 import { useMediaQuery } from '@/hooks/use-media-query';
-import type { FileItem, Folder } from '@/lib/contract';
+import type { FileItem, Folder, RequestItem } from '@/lib/contract';
 import { cn } from '@/lib/utils';
 
 import { FileListSkeleton, GRID } from './file-list-skeleton';
-import { describeLeft, type Entry } from './list-entries';
+import { describeFile, describeRequest, type Entry } from './list-entries';
 import { ListProblem } from './list-problem';
 import { ListRow } from './list-row';
 import { MoreSensor } from './more-sensor';
 import type { View } from './new-upload-settings';
+import { RequestRow } from './request-row';
 
 type FileListProps = {
   /** Changes with the folder and the search, so another list never slides in row by row. */
@@ -34,6 +35,7 @@ type FileListProps = {
   onRetry: () => void;
   onPick: (key: string) => void;
   onDelete: (file: FileItem) => void;
+  onDeleteRequest: (request: RequestItem) => void;
 };
 
 export function FileList(props: FileListProps) {
@@ -59,7 +61,7 @@ export function FileList(props: FileListProps) {
       >
         <ul aria-label='Files' className={cn(isGrid && GRID)}>
           <AnimatePresence initial={false}>
-            {entries.map(({ key, file, upload }) => (
+            {entries.map(({ key, file, upload, request }) => (
               <motion.li
                 key={key}
                 initial={isNewPage ? false : hidden}
@@ -68,18 +70,29 @@ export function FileList(props: FileListProps) {
                 transition={{ duration: 0.35, ease: [0.32, 0.72, 0, 1] }}
                 className={cn(!isGrid && 'pt-0.5')}
               >
-                <ListRow
-                  entryKey={key}
-                  file={file}
-                  upload={upload}
-                  left={file ? describeLeft(file, props.now) : ''}
-                  isGrid={isGrid}
-                  isPicked={key === props.pickedKey}
-                  canDrag={canDrag}
-                  folders={props.folders}
-                  onPick={props.onPick}
-                  onDelete={props.onDelete}
-                />
+                {request ? (
+                  <RequestRow
+                    request={request}
+                    says={describeRequest(request, props.now)}
+                    isGrid={isGrid}
+                    isPicked={key === props.pickedKey}
+                    onPick={props.onPick}
+                    onDelete={props.onDeleteRequest}
+                  />
+                ) : (
+                  <ListRow
+                    entryKey={key}
+                    file={file}
+                    upload={upload}
+                    left={file ? describeFile(file, props.now) : ''}
+                    isGrid={isGrid}
+                    isPicked={key === props.pickedKey}
+                    canDrag={canDrag}
+                    folders={props.folders}
+                    onPick={props.onPick}
+                    onDelete={props.onDelete}
+                  />
+                )}
               </motion.li>
             ))}
           </AnimatePresence>

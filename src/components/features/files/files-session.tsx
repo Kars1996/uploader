@@ -3,14 +3,16 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { dropFile, showFile } from '@/hooks/use-files';
 import { settingsQuery } from '@/hooks/use-settings';
-import { ApiError, readAnswer } from '@/lib/api';
-import type { FileItem } from '@/lib/contract';
+import { dropRequest, showNewRequest } from '@/hooks/use-requests';
+import { ApiError, callApi, readAnswer } from '@/lib/api';
+import type { AddRequestInput, FileItem, RequestItem } from '@/lib/contract';
 import { copyText } from '@/lib/copy';
-import { createFileJob, createReplaceJob, type NewUploadSettings } from '@/lib/uploads/jobs';
+import { makeFileKey } from '@/lib/crypto/file-key';
+import { createFileJob, createReplaceJob, type UploadSettings } from '@/lib/uploads/jobs';
 import { createUploadQueue } from '@/lib/uploads/queue';
-import { forgetKey } from '@/lib/uploads/saved-keys';
+import { forgetKey, saveKey } from '@/lib/uploads/saved-keys';
 
-import { fullLink } from './links';
+import { fullLink, type Linked } from './links';
 import { NamedMessage } from './named-message';
 
 const FILES_AT_ONCE = 3;
@@ -18,8 +20,8 @@ const UNDO_MS = 6000;
 
 export const HELD_DELETES = ['held-deletes'];
 
-export async function copyLink(file: FileItem) {
-  const isCopied = await copyText(fullLink(file));
+export async function copyLink(linked: Linked) {
+  const isCopied = await copyText(fullLink(linked));
   toast(isCopied ? 'Link copied' : "The link wasn't copied. Select it and copy it yourself.");
   return isCopied;
 }
@@ -72,21 +74,30 @@ export function createFilesSession(client: QueryClient) {
     return client.ensureQueryData(settingsQuery).catch(() => null);
   }
 
-  async function tellFinished(file: FileItem) {
+  async function tellFinished(made: Linked & { name: string }, says = 'uploaded') {
     const settings = await readSettings();
-    if (settings?.copyLink && (await copyText(fullLink(file)))) return toast('Link copied');
-    toast(<NamedMessage name={file.name} says='uploaded' />, {
+    if (settings?.copyLink && (await copyText(fullLink(made)))) return toast('Link copied');
+    toast(<NamedMessage name={made.name} says={says} />, {
       duration: 6000,
-      action: { label: 'Copy link', onClick: () => void copyLink(file) }
+      action: { label: 'Copy link', onClick: () => void copyLink(made) }
     });
   }
 
-  function startUploads(picked: File[], folderId: string | null, settings: NewUploadSettings) {
+  async function makeRequest(input: AddRequestInput) {
+    const request = await callApi<RequestItem>('POST', '/requests', input);
+    saveKey(request.id, makeFileKey());
+    showNewRequest(client, request);
+    void tellFinished(request, 'is ready to share');
+    return request;
+  }
+
+  function startUploads(picked: File[], folderId: string | null, settings: UploadSettings) {
     const added = picked.map((file) => {
       const id = nextUploadId();
       const { name, type, size } = file;
+      const { kind, encrypted } = settings;
       return {
-        upload: { id, name, type, size, folderId, encrypted: settings.encrypted, replaces: null },
+        upload: { id, kind, name, type, size, folderId, encrypted, replaces: null },
         job: createFileJob({
           picked: file,
           folderId,
@@ -118,13 +129,13 @@ export function createFilesSession(client: QueryClient) {
 
   async function turnEncryption(file: FileItem) {
     const id = nextUploadId();
-    const { name, type, size, folderId, encrypted } = file;
+    const { kind, name, type, size, folderId, encrypted } = file;
     const job = createReplaceJob(file, (changed) => {
       finish(id, changed, keyOf(file.id), file.id);
       forgetKey(file.id);
     });
     const [result] = queue.add([
-      { upload: { id, name, type, size, folderId, encrypted: !encrypted, replaces: file.id }, job }
+      { upload: { id, kind, name, type, size, folderId, encrypted: !encrypted, replaces: file.id }, job }
     ]);
     if (await result) {
       toast(encrypted ? 'Encryption is off. The link has changed' : 'Encrypted. The link has changed');
@@ -180,11 +191,23 @@ export function createFilesSession(client: QueryClient) {
   function deleteFile(file: FileItem) {
     holdDelete({
       id: file.id,
-      message: <NamedMessage name={file.name} says='deleted' />,
+      message: <NamedMessage name={file.name} says={file.closedAt ? 'removed' : 'deleted'} />,
       path: `/files/${file.id}`,
       onDeleted() {
         dropFile(client, file.id);
         forgetKey(file.id);
+      }
+    });
+  }
+
+  function deleteRequest({ id, name }: RequestItem) {
+    holdDelete({
+      id,
+      message: <NamedMessage name={name} says='deleted' />,
+      path: `/requests/${id}`,
+      onDeleted() {
+        dropRequest(client, id);
+        forgetKey(id);
       }
     });
   }
@@ -199,6 +222,8 @@ export function createFilesSession(client: QueryClient) {
     turnEncryption,
     holdDelete,
     deleteFile,
+    makeRequest,
+    deleteRequest,
     sendHeldDeletes() {
       for (const send of held.values()) send();
     }

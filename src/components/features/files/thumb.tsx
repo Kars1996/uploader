@@ -1,12 +1,11 @@
 import Image from 'next/image';
 
-import { endingOf } from '@/components/features/share/file-kind';
 import { cn } from '@/lib/utils';
 
-type ThumbProps = { name: string; picture: string | null; className?: string };
+type ThumbProps = { label: string; picture: string | null; className?: string };
 
-/** A small picture of a file, or the letters of its type. */
-export function Thumb({ name, picture, className }: ThumbProps) {
+/** A small picture of a file, or a few letters about it. */
+export function Thumb({ label, picture, className }: ThumbProps) {
   return (
     <span
       className={cn(
@@ -14,7 +13,7 @@ export function Thumb({ name, picture, className }: ThumbProps) {
         className
       )}
     >
-      {endingOf(name)}
+      {label}
       {picture && <Image src={picture} alt='' fill unoptimized draggable={false} className='bg-control object-cover' />}
     </span>
   );

@@ -72,6 +72,10 @@ export function dropFile(client: QueryClient, id: string) {
   if (client.getQueryData<FileItem>(PICKED)?.id === id) client.setQueryData(PICKED, null);
 }
 
+export function reloadFiles(client: QueryClient) {
+  return client.invalidateQueries({ queryKey: LISTS });
+}
+
 /** Finds a file as it is now, after changes that were made a moment ago. */
 export function findFile(client: QueryClient, id: string) {
   const picked = client.getQueryData<FileItem>(PICKED);

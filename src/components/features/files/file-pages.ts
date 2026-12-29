@@ -14,9 +14,12 @@ export function isInFilter(file: FileItem, filter: FileFilter) {
   return isInFolder(file, filter) && file.name.toLowerCase().includes(filter.word.toLowerCase());
 }
 
-/** Its time is over or its opens are used up, so the server deletes it. */
-export function hasEnded({ endsAt, openLimit, opens }: Pick<FileItem, 'openLimit' | 'opens' | 'endsAt'>, now: number) {
-  return (endsAt !== null && Date.parse(endsAt) <= now) || (openLimit !== null && opens >= openLimit);
+type Ending = Pick<FileItem, 'kind' | 'openLimit' | 'opens' | 'endsAt'>;
+
+/** Its time is over or its opens are used up, so the server deletes it. A secret stays, to say when it was opened. */
+export function hasEnded({ kind, endsAt, openLimit, opens }: Ending, now: number) {
+  const isUsedUp = kind === 'file' && openLimit !== null && opens >= openLimit;
+  return isUsedUp || (endsAt !== null && Date.parse(endsAt) <= now);
 }
 
 export function mapFiles(pages: FilePages, change: (files: FileItem[]) => FileItem[]): FilePages {
